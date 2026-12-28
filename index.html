@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CÊ É FI DE QUEM?</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1712;
+      --card: #16221b;
+      --text: #f5f5f5;
+      --accent: #ffd000;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1b2d22 0%, #0d1410 70%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 12px 32px;
+      overflow-x: hidden;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 6px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      color: #cfe0d4;
+      background: rgba(255,255,255,0.08);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    /* Seletor circular de cores dos ipês */
+    .color-picker {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 8px 0 4px;
+    }
+
+    .color-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.3);
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .color-dot.active {
+      transform: scale(1.2);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .color-dot[data-cor="amarelo"] { background: #ffd000; color: #ffd000; }
+    .color-dot[data-cor="rosa"]    { background: #ff5ca8; color: #ff5ca8; }
+    .color-dot[data-cor="roxo"]    { background: #9b51e0; color: #9b51e0; }
+    .color-dot[data-cor="branco"]  { background: #f8fafc; color: #f8fafc; }
+
+    /* Área da árvore */
+    .tree-container {
+      width: 100%;
+      max-width: 560px;
+      position: relative;
+      margin: 2px 0 14px;
+    }
+
+    svg#ipe-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 12px 26px rgba(0,0,0,0.5));
+    }
+
+    .flor-node {
+      cursor: pointer;
+    }
+
+    .flor-anim {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: desabrochar 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .flor-node:hover .flor-anim {
+      filter: brightness(1.15);
+    }
+
+    @keyframes desabrochar {
+      from { opacity: 0; transform: scale(0.2); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* Botão principal fixo em amarelo */
+    .btn-add {
+      background: #ffd000;
+      color: #111;
+      border: none;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 13px 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+      transition: transform 0.15s;
+    }
+
+    .btn-add:active { transform: scale(0.96); }
+
+    /* Modal / Formulário */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      padding: 22px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
+    .modal h2 {
+      font-size: 1.25rem;
+      margin-bottom: 6px;
+      color: #ffd000;
+    }
+
+    .modal p {
+      font-size: 0.85rem;
+      color: #b7c7bc;
+      margin-bottom: 16px;
+    }
+
+    .field {
+      text-align: left;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+      color: #dbe8df;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: #0d1611;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-sec {
+      flex: 1;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: transparent;
+      color: #ddd;
+      cursor: pointer;
+    }
+
+    .btn-submit {
+      flex: 1.5;
+      padding: 11px;
+      border-radius: 10px;
+      border: none;
+      background: #ffd000;
+      color: #111;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-submit:disabled { opacity: 0.6; }
+
+    /* Animação da pétala sendo escrita */
+    .petala-showcase {
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0 14px;
+    }
+
+    .petala-shape {
+      background: #ffd000;
+      color: #111;
+      padding: 26px 32px;
+      border-radius: 65% 35% 65% 35% / 55% 45% 55% 45%;
+      font-weight: 800;
+      font-size: 1.15rem;
+      line-height: 1.3;
+      max-width: 280px;
+      word-break: break-word;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+      transform: rotate(-4deg);
+      animation: flutuar 2.4s ease-in-out infinite;
+    }
+
+    @keyframes flutuar {
+      0%, 100% { transform: rotate(-4deg) translateY(0); }
+      50%      { transform: rotate(-2deg) translateY(-6px); }
+    }
+
+    .msg-erro {
+      color: #ff8a8a;
+      font-size: 0.82rem;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="badge" id="contador">Carregando flores...</div>
+    <div class="color-picker" aria-label="Escolha a cor da sua flor">
+      <button class="color-dot active" data-cor="amarelo" title="Ipê Amarelo"></button>
+      <button class="color-dot" data-cor="rosa" title="Ipê Rosa"></button>
+      <button class="color-dot" data-cor="roxo" title="Ipê Roxo"></button>
+      <button class="color-dot" data-cor="branco" title="Ipê Branco"></button>
+    </div>
+  </header>
+
+  <div class="tree-container">
+    <svg id="ipe-svg" viewBox="0 0 460 560" xmlns="http://www.w3.org/2000/svg">
+      <!-- Sombra no chão -->
+      <ellipse cx="230" cy="518" rx="145" ry="18" fill="rgba(0,0,0,0.4)" />
+
+      <!-- Tronco, galhos e raízes do Ipê -->
+      <g fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M210 475 Q175 495 125 516" stroke-width="18" />
+        <path d="M216 480 Q190 508 158 528" stroke-width="13" />
+        <path d="M250 475 Q285 495 335 516" stroke-width="18" />
+        <path d="M244 480 Q270 508 302 528" stroke-width="13" />
+        <path d="M230 482 Q226 510 218 530" stroke-width="12" />
+        <path d="M232 482 Q238 510 248 528" stroke-width="11" />
+        <path d="M160 503 Q138 518 112 524" stroke-width="7" />
+        <path d="M300 503 Q322 518 348 524" stroke-width="7" />
+
+        <path d="M208 485 Q214 380 212 275 Q206 225 186 186" stroke-width="30" />
+        <path d="M252 485 Q246 380 248 275 Q254 225 274 186" stroke-width="30" />
+        <rect x="208" y="270" width="44" height="218" fill="#5c3d2e" stroke="none" />
+
+        <path d="M212 258 Q158 210 102 162" stroke-width="16" />
+        <path d="M248 258 Q302 210 358 162" stroke-width="16" />
+        <path d="M230 232 Q196 160 166 96" stroke-width="13" />
+        <path d="M230 232 Q264 160 294 96" stroke-width="13" />
+        <path d="M230 220 L230 88" stroke-width="12" />
+
+        <path d="M150 198 Q118 188 82 195" stroke-width="7" />
+        <path d="M310 198 Q342 188 378 195" stroke-width="7" />
+        <path d="M180 130 Q145 112 114 118" stroke-width="6" />
+        <path d="M280 130 Q315 112 346 118" stroke-width="6" />
+      </g>
+
+      <!-- Detalhes sutis de casca no tronco -->
+      <g fill="none" stroke="#422a1e" stroke-width="2.5" stroke-linecap="round" opacity="0.65">
+        <path d="M220 400 Q222 435 216 465" />
+        <path d="M240 410 Q238 440 245 470" />
+        <path d="M228 290 Q231 312 227 328" />
+      </g>
+
+      <!-- Frase horizontal fixa em amarelo -->
+      <g transform="translate(230, 368)">
+        <path d="M-192 -28 Q-120 -34 0 -30 Q120 -34 192 -28 L184 0 L192 28 Q120 34 0 30 Q-120 34 -192 28 L-184 0 Z"
+              fill="#4b3023" stroke="#754d39" stroke-width="3" />
+        <text y="11"
+              text-anchor="middle"
+              fill="#ffd000"
+              font-size="31"
+              font-weight="900"
+              letter-spacing="1.2"
+              style="paint-order: stroke; stroke: #24150e; stroke-width: 5px; stroke-linejoin: round;">CÊ É FI DE QUEM?</text>
+      </g>
+
+      <!-- Camada das flores -->
+      <g id="camada-flores" transform="translate(30, 10)"></g>
+    </svg>
+  </div>
+
+  <button class="btn-add" id="btn-abrir">Colocar meu nome na árvore</button>
+
+  <!-- Modal de resposta -->
+  <div class="modal-overlay" id="modal-form">
+    <div class="modal">
+      <h2>Cê é fi de quem?</h2>
+      <p>Escolha a cor da sua flor lá em cima e coloque pai e mãe (ou só um deles).</p>
+      <form id="form-flor">
+        <div class="field">
+          <label for="input-pai">Pai (opcional)</label>
+          <input id="input-pai" type="text" maxlength="40" placeholder="Ex: João" />
+        </div>
+        <div class="field">
+          <label for="input-mae">Mãe (opcional)</label>
+          <input id="input-mae" type="text" maxlength="40" placeholder="Ex: Maria" />
+        </div>
+        <div class="msg-erro" id="msg-erro"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-sec" id="btn-fechar-form">Cancelar</button>
+          <button type="submit" class="btn-submit" id="btn-enviar">Florescer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal da pétala animada -->
+  <div class="modal-overlay" id="modal-petala">
+    <div class="modal">
+      <h2 id="petala-titulo">Nova flor no ipê!</h2>
+      <div class="petala-showcase">
+        <div class="petala-shape" id="petala-texto"></div>
+      </div>
+      <button class="btn-submit" style="width: 100%;" id="btn-fechar-petala">Fechar</button>
+    </div>
+  </div>
+
+  <script>
+    const CORES = {
+      amarelo: { main: '#ffd000', dark: '#d49a00', text: '#1a1500' },
+      rosa:    { main: '#ff5ca8', dark: '#c72c74', text: '#1a0510' },
+      roxo:    { main: '#9b51e0', dark: '#6c2cb0', text: '#ffffff' },
+      branco:  { main: '#f8fafc', dark: '#cbd5e1', text: '#111827' }
+    };
+
+    let corEscolhida = 'amarelo';
+    let timerEscrita = null;
+
+    const camadaFlores = document.getElementById('camada-flores');
+    const contador = document.getElementById('contador');
+
+    // Seleciona apenas a cor da PRÓXIMA flor (não muda o site nem as flores antigas)
+    document.querySelectorAll('.color-dot').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.color-dot').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        corEscolhida = btn.dataset.cor;
+      });
+    });
+
+    function formatarTexto(pai, mae) {
+      if (pai && mae) return `${pai} & ${mae}`;
+      return pai || mae || '';
+    }
+
+    function criarFlorSVG(flor) {
+      // Grupo externo controla APENAS a posição (translate)
+      const gPos = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      gPos.setAttribute('class', 'flor-node');
+      gPos.setAttribute('transform', `translate(${flor.pos_x}, ${flor.pos_y})`);
+
+      // Grupo interno controla APENAS a animação de desabrochar (scale)
+      const gAnim = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      gAnim.setAttribute('class', 'flor-anim');
+
+      const estiloCor = CORES[flor.cor] || CORES.amarelo;
+      const rotacao = (flor.id * 37) % 360;
+
+      for (let i = 0; i < 5; i++) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+        const ang = rotacao + i * 72;
+        p.setAttribute('cx', '0');
+        p.setAttribute('cy', '-9');
+        p.setAttribute('rx', '6.5');
+        p.setAttribute('ry', '9.5');
+        p.setAttribute('fill', estiloCor.main);
+        p.setAttribute('opacity', '0.94');
+        p.setAttribute('transform', `rotate(${ang})`);
+        gAnim.appendChild(p);
+      }
+
+      const miolo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      miolo.setAttribute('r', '3.5');
+      miolo.setAttribute('fill', '#7a4a12');
+      gAnim.appendChild(miolo);
+
+      gPos.appendChild(gAnim);
+      gPos.addEventListener('click', () => abrirPetala(flor, 'Flor desta árvore'));
+      camadaFlores.appendChild(gPos);
+    }
+
+    function abrirPetala(flor, titulo) {
+      const textoCompleto = formatarTexto(flor.pai, flor.mae);
+      const modal = document.getElementById('modal-petala');
+      const elTexto = document.getElementById('petala-texto');
+      const elTitulo = document.getElementById('petala-titulo');
+      const c = CORES[flor.cor] || CORES.amarelo;
+
+      elTitulo.textContent = titulo;
+      elTexto.style.background = c.main;
+      elTexto.style.color = c.text;
+      elTexto.textContent = '';
+      modal.classList.add('open');
+
+      clearInterval(timerEscrita);
+      let i = 0;
+      timerEscrita = setInterval(() => {
+        elTexto.textContent += textoCompleto.charAt(i);
+        i++;
+        if (i >= textoCompleto.length) clearInterval(timerEscrita);
+      }, 65);
+    }
+
+    async function carregarFlores() {
+      try {
+        const res = await fetch('/api/flores');
+        if (!res.ok) throw new Error('Falha ao carregar');
+        const lista = await res.json();
+        camadaFlores.innerHTML = '';
+        lista.forEach(criarFlorSVG);
+        contador.textContent = lista.length === 1
+          ? '1 flor neste ipê'
+          : `${lista.length} flores neste ipê`;
+      } catch {
+        contador.textContent = 'Offline — conecte a API na Vercel';
+      }
+    }
+
+    const modalForm = document.getElementById('modal-form');
+    const modalPetala = document.getElementById('modal-petala');
+    const msgErro = document.getElementById('msg-erro');
+
+    document.getElementById('btn-abrir').onclick = () => {
+      msgErro.textContent = '';
+      modalForm.classList.add('open');
+    };
+    document.getElementById('btn-fechar-form').onclick = () => modalForm.classList.remove('open');
+    document.getElementById('btn-fechar-petala').onclick = () => {
+      clearInterval(timerEscrita);
+      modalPetala.classList.remove('open');
+    };
+
+    document.getElementById('form-flor').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pai = document.getElementById('input-pai').value.trim();
+      const mae = document.getElementById('input-mae').value.trim();
+
+      if (!pai && !mae) {
+        msgErro.textContent = 'Coloque pelo menos o nome do pai ou da mãe.';
+        return;
+      }
+
+      const btnEnviar = document.getElementById('btn-enviar');
+      btnEnviar.disabled = true;
+      btnEnviar.textContent = 'Salvando...';
+      msgErro.textContent = '';
+
+      try {
+        const res = await fetch('/api/flores', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pai, mae, cor: corEscolhida })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao salvar');
+
+        criarFlorSVG(data);
+        const total = camadaFlores.children.length;
+        contador.textContent = total === 1 ? '1 flor neste ipê' : `${total} flores neste ipê`;
+
+        document.getElementById('form-flor').reset();
+        modalForm.classList.remove('open');
+        abrirPetala(data, 'Nova flor no ipê!');
+      } catch (err) {
+        msgErro.textContent = err.message;
+      } finally {
+        btnEnviar.disabled = false;
+        btnEnviar.textContent = 'Florescer';
+      }
+    });
+
+    carregarFlores();
+  </script>
+</body>
+</html>
