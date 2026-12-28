@@ -398,7 +398,7 @@
   <div class="tree-container">
     <div class="tree-stage">
       <!-- Estrutura do Ipê em SVG (tronco, raízes, galhos progressivos e frase fixa em amarelo) -->
-      <svg id="ipe-svg" viewBox="0 85 460 465" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <svg id="ipe-svg" viewBox="-28 12 516 540" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
         <!-- Raízes e sombra no chão (abertura progressiva em escala logarítmica) -->
         <g id="grupo-raizes">
           <!-- Sombra no chão -->
@@ -517,12 +517,12 @@
     const LISTA_CORES = ['amarelo', 'rosa', 'roxo', 'branco'];
 
     // Estágios de crescimento conforme o Regente (expandidos até 1.000 flores):
-    // 1: 0–30 muda | 2: 31–150 jovem | 3: 151–400 adulta | 4: 401–1.000 copa cheia
+    // 1: 0–30 muda (já com galhos primários + ramificações secundárias de base) | 2: 31–150 jovem | 3: 151–400 adulta | 4: 401–1.000 copa cheia
     // Após 1.000 flores: n = Math.floor(total / 1000) - 1 (com novas camadas de galhos em n >= 1)
     const ESTAGIOS = {
-      1: { nivel: 1, nome: 'Muda',       viewBox: [0, 85, 460, 465] },
-      2: { nivel: 2, nome: 'Jovem',      viewBox: [-28, 12, 516, 540] },
-      3: { nivel: 3, nome: 'Adulta',     viewBox: [-86, -68, 632, 622] },
+      1: { nivel: 1, nome: 'Muda',       viewBox: [-28, 12, 516, 540] },
+      2: { nivel: 2, nome: 'Jovem',      viewBox: [-86, -68, 632, 622] },
+      3: { nivel: 3, nome: 'Adulta',     viewBox: [-140, -112, 740, 670] },
       4: { nivel: 4, nome: 'Copa cheia', viewBox: [-180, -148, 820, 706] }
     };
 
@@ -537,47 +537,65 @@
     // Galhos definidos como curvas Bézier quadráticas (p0 -> c -> p1),
     // crescendo de dentro para fora a partir do topo do tronco (x=230, y=248)
     const GALHOS = [
-      // Estágio 1 — Muda (0–30 flores)
-      { id: 's1-l1', estagio: 1, p0: [212, 258], c: [170, 220], p1: [124, 178], width: 15 },
-      { id: 's1-r1', estagio: 1, p0: [248, 258], c: [290, 220], p1: [336, 178], width: 15 },
-      { id: 's1-ml', estagio: 1, p0: [222, 248], c: [196, 196], p1: [172, 138], width: 13 },
-      { id: 's1-mr', estagio: 1, p0: [238, 248], c: [264, 196], p1: [288, 138], width: 13 },
-      { id: 's1-c',  estagio: 1, p0: [230, 246], c: [228, 190], p1: [230, 128], width: 12 },
-      { id: 's1-tl', estagio: 1, p0: [169, 219], c: [144, 206], p1: [118, 210], width: 7 },
-      { id: 's1-tr', estagio: 1, p0: [291, 219], c: [316, 206], p1: [342, 210], width: 7 },
+      // Estágio 1 — Base visível desde 0 flores (porte de árvore jovem pronta para florir: 23 galhos)
+      { id: 's1-l1',   estagio: 1, p0: [212, 258], c: [170, 220], p1: [124, 178], width: 15 },
+      { id: 's1-r1',   estagio: 1, p0: [248, 258], c: [290, 220], p1: [336, 178], width: 15 },
+      { id: 's1-ml',   estagio: 1, p0: [222, 248], c: [196, 196], p1: [172, 138], width: 13 },
+      { id: 's1-mr',   estagio: 1, p0: [238, 248], c: [264, 196], p1: [288, 138], width: 13 },
+      { id: 's1-c',    estagio: 1, p0: [230, 246], c: [228, 190], p1: [230, 128], width: 12 },
+      { id: 's1-tl',   estagio: 1, p0: [169, 219], c: [144, 206], p1: [118, 210], width: 7 },
+      { id: 's1-tr',   estagio: 1, p0: [291, 219], c: [316, 206], p1: [342, 210], width: 7 },
+      // Ramificações secundárias já presentes desde 0 flores
+      { id: 's1-l2',   estagio: 1, p0: [124, 178], c: [92, 150],  p1: [58, 136],  width: 10.5 },
+      { id: 's1-r2',   estagio: 1, p0: [336, 178], c: [368, 150], p1: [402, 136], width: 10.5 },
+      { id: 's1-ll',   estagio: 1, p0: [118, 210], c: [88, 200],  p1: [58, 208],  width: 6 },
+      { id: 's1-rl',   estagio: 1, p0: [342, 210], c: [372, 200], p1: [402, 208], width: 6 },
+      { id: 's1-ml1',  estagio: 1, p0: [172, 138], c: [140, 108], p1: [104, 94],  width: 9 },
+      { id: 's1-mr1',  estagio: 1, p0: [288, 138], c: [320, 108], p1: [356, 94],  width: 9 },
+      { id: 's1-ml2',  estagio: 1, p0: [172, 138], c: [174, 100], p1: [164, 68],  width: 8 },
+      { id: 's1-mr2',  estagio: 1, p0: [288, 138], c: [286, 100], p1: [296, 68],  width: 8 },
+      { id: 's1-cl',   estagio: 1, p0: [230, 128], c: [212, 94],  p1: [202, 62],  width: 8 },
+      { id: 's1-cr',   estagio: 1, p0: [230, 128], c: [248, 94],  p1: [258, 62],  width: 8 },
+      { id: 's1-in-l', estagio: 1, p0: [124, 178], c: [128, 152], p1: [142, 134], width: 6 },
+      { id: 's1-in-r', estagio: 1, p0: [336, 178], c: [332, 152], p1: [318, 134], width: 6 },
+      // Pequenos brotos externos na base para convidar novas flores
+      { id: 's1-b-l',  estagio: 1, p0: [104, 94],  c: [84, 80],   p1: [68, 76],   width: 4.8 },
+      { id: 's1-b-r',  estagio: 1, p0: [356, 94],  c: [376, 80],  p1: [392, 76],  width: 4.8 },
+      { id: 's1-b-tl', estagio: 1, p0: [164, 68],  c: [152, 48],  p1: [142, 38],  width: 4.6 },
+      { id: 's1-b-tr', estagio: 1, p0: [296, 68],  c: [308, 48],  p1: [318, 38],  width: 4.6 },
 
-      // Estágio 2 — Jovem (31–150 flores)
-      { id: 's2-l1',   estagio: 2, p0: [124, 178], c: [92, 150],  p1: [58, 136],  width: 10.5 },
-      { id: 's2-r1',   estagio: 2, p0: [336, 178], c: [368, 150], p1: [402, 136], width: 10.5 },
-      { id: 's2-l2',   estagio: 2, p0: [118, 210], c: [88, 200],  p1: [58, 208],  width: 6 },
-      { id: 's2-r2',   estagio: 2, p0: [342, 210], c: [372, 200], p1: [402, 208], width: 6 },
-      { id: 's2-ml1',  estagio: 2, p0: [172, 138], c: [140, 108], p1: [104, 94],  width: 9 },
-      { id: 's2-mr1',  estagio: 2, p0: [288, 138], c: [320, 108], p1: [356, 94],  width: 9 },
-      { id: 's2-ml2',  estagio: 2, p0: [172, 138], c: [174, 100], p1: [164, 68],  width: 8 },
-      { id: 's2-mr2',  estagio: 2, p0: [288, 138], c: [286, 100], p1: [296, 68],  width: 8 },
-      { id: 's2-cl',   estagio: 2, p0: [230, 128], c: [212, 94],  p1: [202, 62],  width: 8 },
-      { id: 's2-cr',   estagio: 2, p0: [230, 128], c: [248, 94],  p1: [258, 62],  width: 8 },
-      { id: 's2-in-l', estagio: 2, p0: [124, 178], c: [128, 152], p1: [142, 134], width: 6 },
-      { id: 's2-in-r', estagio: 2, p0: [336, 178], c: [332, 152], p1: [318, 134], width: 6 },
+      // Estágio 2 — Jovem (31–150 flores): ramificações terciárias se abrindo (+15 galhos)
+      { id: 's2-l1',    estagio: 2, p0: [58, 136],  c: [20, 116],  p1: [-18, 122], width: 7.5 },
+      { id: 's2-r1',    estagio: 2, p0: [402, 136], c: [440, 116], p1: [478, 122], width: 7.5 },
+      { id: 's2-l2',    estagio: 2, p0: [58, 208],  c: [24, 198],  p1: [-6, 204],  width: 5 },
+      { id: 's2-r2',    estagio: 2, p0: [402, 208], c: [436, 198], p1: [466, 204], width: 5 },
+      { id: 's2-ul1',   estagio: 2, p0: [104, 94],  c: [64, 70],   p1: [22, 68],   width: 7 },
+      { id: 's2-ur1',   estagio: 2, p0: [356, 94],  c: [396, 70],  p1: [438, 68],  width: 7 },
+      { id: 's2-ul2',   estagio: 2, p0: [104, 94],  c: [90, 58],   p1: [72, 30],   width: 6.5 },
+      { id: 's2-ur2',   estagio: 2, p0: [356, 94],  c: [370, 58],  p1: [388, 30],  width: 6.5 },
+      { id: 's2-cl1',   estagio: 2, p0: [164, 68],  c: [142, 36],  p1: [120, 12],  width: 6.5 },
+      { id: 's2-cr1',   estagio: 2, p0: [296, 68],  c: [318, 36],  p1: [340, 12],  width: 6.5 },
+      { id: 's2-tl',    estagio: 2, p0: [202, 62],  c: [186, 26],  p1: [174, -4],  width: 6 },
+      { id: 's2-tr',    estagio: 2, p0: [258, 62],  c: [274, 26],  p1: [286, -4],  width: 6 },
+      { id: 's2-tc',    estagio: 2, p0: [230, 128], c: [230, 58],  p1: [230, -10], width: 6.5 },
+      { id: 's2-mid-l', estagio: 2, p0: [58, 136],  c: [38, 158],  p1: [14, 166],  width: 5.5 },
+      { id: 's2-mid-r', estagio: 2, p0: [402, 136], c: [422, 158], p1: [446, 166], width: 5.5 },
 
-      // Estágio 3 — Adulta (151–400 flores)
-      { id: 's3-l1',    estagio: 3, p0: [58, 136],  c: [20, 116],  p1: [-18, 122], width: 7.5 },
-      { id: 's3-r1',    estagio: 3, p0: [402, 136], c: [440, 116], p1: [478, 122], width: 7.5 },
-      { id: 's3-l2',    estagio: 3, p0: [58, 208],  c: [24, 198],  p1: [-6, 204],  width: 5 },
-      { id: 's3-r2',    estagio: 3, p0: [402, 208], c: [436, 198], p1: [466, 204], width: 5 },
-      { id: 's3-ul1',   estagio: 3, p0: [104, 94],  c: [64, 70],   p1: [22, 68],   width: 7 },
-      { id: 's3-ur1',   estagio: 3, p0: [356, 94],  c: [396, 70],  p1: [438, 68],  width: 7 },
-      { id: 's3-ul2',   estagio: 3, p0: [104, 94],  c: [90, 58],   p1: [72, 30],   width: 6.5 },
-      { id: 's3-ur2',   estagio: 3, p0: [356, 94],  c: [370, 58],  p1: [388, 30],  width: 6.5 },
-      { id: 's3-cl1',   estagio: 3, p0: [164, 68],  c: [142, 36],  p1: [120, 12],  width: 6.5 },
-      { id: 's3-cr1',   estagio: 3, p0: [296, 68],  c: [318, 36],  p1: [340, 12],  width: 6.5 },
-      { id: 's3-tl',    estagio: 3, p0: [202, 62],  c: [186, 26],  p1: [174, -4],  width: 6 },
-      { id: 's3-tr',    estagio: 3, p0: [258, 62],  c: [274, 26],  p1: [286, -4],  width: 6 },
-      { id: 's3-tc',    estagio: 3, p0: [230, 128], c: [230, 58],  p1: [230, -10], width: 6.5 },
-      { id: 's3-mid-l', estagio: 3, p0: [58, 136],  c: [38, 158],  p1: [14, 166],  width: 5.5 },
-      { id: 's3-mid-r', estagio: 3, p0: [402, 136], c: [422, 158], p1: [446, 166], width: 5.5 },
+      // Estágio 3 — Adulta (151–400 flores): expansão intermediária da copa arqueada (+12 galhos)
+      { id: 's3-arc-l1', estagio: 3, p0: [-18, 122], c: [-40, 118], p1: [-58, 136], width: 5.6 },
+      { id: 's3-arc-r1', estagio: 3, p0: [478, 122], c: [500, 118], p1: [518, 136], width: 5.6 },
+      { id: 's3-arc-l2', estagio: 3, p0: [22, 68],   c: [-4, 62],   p1: [-30, 74],  width: 5.4 },
+      { id: 's3-arc-r2', estagio: 3, p0: [438, 68],  c: [464, 62],  p1: [490, 74],  width: 5.4 },
+      { id: 's3-arc-l3', estagio: 3, p0: [72, 30],   c: [46, 14],   p1: [22, 18],   width: 5.2 },
+      { id: 's3-arc-r3', estagio: 3, p0: [388, 30],  c: [414, 14],  p1: [438, 18],  width: 5.2 },
+      { id: 's3-arc-l4', estagio: 3, p0: [120, 12],  c: [98, -10],  p1: [76, -16],  width: 5.0 },
+      { id: 's3-arc-r4', estagio: 3, p0: [340, 12],  c: [362, -10], p1: [384, -16], width: 5.0 },
+      { id: 's3-arc-l5', estagio: 3, p0: [174, -4],  c: [158, -26], p1: [140, -34], width: 5.0 },
+      { id: 's3-arc-r5', estagio: 3, p0: [286, -4],  c: [302, -26], p1: [320, -34], width: 5.0 },
+      { id: 's3-arc-cl', estagio: 3, p0: [230, -10], c: [212, -32], p1: [198, -42], width: 4.8 },
+      { id: 's3-arc-cr', estagio: 3, p0: [230, -10], c: [248, -32], p1: [262, -42], width: 4.8 },
 
-      // Estágio 4 — Copa cheia em formato de guarda-chuva (401–1.000+ flores)
+      // Estágio 4 — Copa cheia em formato de guarda-chuva (401–1.000+ flores: +19 galhos)
       { id: 's4-umb-l1',  estagio: 4, p0: [-18, 122], c: [-58, 118], p1: [-90, 148], width: 5.2 },
       { id: 's4-umb-r1',  estagio: 4, p0: [478, 122], c: [518, 118], p1: [550, 148], width: 5.2 },
       { id: 's4-umb-l2',  estagio: 4, p0: [-6, 204],  c: [-40, 202], p1: [-68, 216], width: 4.2 },
@@ -897,8 +915,8 @@
     }
 
     function obterEnvelopeCopa(nivelAtivo, esc = escalaMadeiraAtual) {
-      let maxDx = (nivelAtivo === 1 ? 116 : nivelAtivo === 2 ? 178 : nivelAtivo === 3 ? 252 : 322) * esc.galhosSx;
-      let minY = 252 + ((nivelAtivo === 1 ? 124 : nivelAtivo === 2 ? 60 : nivelAtivo === 3 ? -12 : -72) - 252) * esc.galhosSy;
+      let maxDx = (nivelAtivo === 1 ? 178 : nivelAtivo === 2 ? 252 : nivelAtivo === 3 ? 294 : 322) * esc.galhosSx;
+      let minY = 252 + ((nivelAtivo === 1 ? 38 : nivelAtivo === 2 ? -12 : nivelAtivo === 3 ? -44 : -72) - 252) * esc.galhosSy;
 
       for (let i = 0; i < GALHOS.length; i++) {
         const g = GALHOS[i];
@@ -1385,16 +1403,17 @@
         const escala = escalaGlobal * (0.88 + rng() * 0.24);
         const estilo = CORES[flor.cor] || CORES.amarelo;
 
-        // Cachos levemente mais definidos (menos bloco fechado) acompanhando o crescimento dos galhos
-        let raioCacho = (camada === 1 ? 24
-          : camada === 2 ? 29
+        // Com poucas flores (Estágio 1, 0–30), flores pousam harmonicamente sobre os galhos base,
+        // deixando pontas livres visíveis para convidar novas pessoas a participarem
+        let raioCacho = (camada === 1 ? 13
+          : camada === 2 ? 28
           : camada === 3 ? 34
           : camada === 4 ? 39
           : Math.min(48, 39 + (camada - 4) * 2.4)) * esc.galhosSx;
 
         // Menor preenchimento uniforme de domo -> preserva espaços naturais entre cachos e galhos visíveis
-        const chanceDomo = camada === 1 ? 0.12
-          : camada === 2 ? 0.18
+        const chanceDomo = camada === 1 ? 0
+          : camada === 2 ? 0.16
           : camada === 3 ? 0.22
           : 0.26;
 
@@ -1407,7 +1426,7 @@
         let escolhido = null;
 
         if (usarGrade) {
-          let minDist = camada === 1 ? 26
+          let minDist = camada === 1 ? 34
             : camada === 2 ? 22
             : camada === 3 ? 19
             : camada === 4 ? 16.5
@@ -1620,8 +1639,8 @@
     }
 
     // Desenha camada sutil de galhos secundários e finos entre as flores de fundo e as mais externas (profundidade 3D)
-    function desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, esc, fadeGlobal) {
-      if (nivelAtivo < 1) return;
+    function desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, esc, fadeGlobal, totalRenderizado) {
+      if (nivelAtivo < 1 || totalRenderizado <= 25) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -1631,11 +1650,13 @@
       ctx.globalAlpha = fadeGlobal * 0.48;
       for (let i = 0; i < GALHOS.length; i++) {
         const g = GALHOS[i];
-        if (g.estagio > Math.min(2, nivelAtivo)) continue;
+        if (g.estagio > 1) continue;
+        // Evita desenhar os 4 brotinhos finos na passada grossa
+        if (g.width < 5.5) continue;
         const p0 = aplicarEscalaPontoGalho(g.p0[0], g.p0[1], esc);
         const c = aplicarEscalaPontoGalho(g.c[0], g.c[1], esc);
         const p1 = aplicarEscalaPontoGalho(g.p1[0], g.p1[1], esc);
-        ctx.lineWidth = Math.max(2.2, g.width * 0.62 * esc.galhosSx);
+        ctx.lineWidth = Math.max(2.2, g.width * 0.58 * esc.galhosSx);
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
@@ -1643,13 +1664,12 @@
       }
 
       // 2) Galhos finos sutis tecendo o meio da copa (atrás das flores mais externas)
-      if (nivelAtivo >= 3) {
+      if (nivelAtivo >= 2) {
         ctx.strokeStyle = '#634131';
         ctx.globalAlpha = fadeGlobal * 0.32;
         for (let i = 0; i < GALHOS.length; i++) {
           const g = GALHOS[i];
-          if (g.estagio < 3 || g.estagio > nivelAtivo) continue;
-          // Desenha ~60% dos galhos finos mais estruturais para não poluir
+          if (g.estagio < 2 || g.estagio > nivelAtivo) continue;
           if (g.estagio > 4 && i % 2 !== 0) continue;
           const p0 = aplicarEscalaPontoGalho(g.p0[0], g.p0[1], esc);
           const c = aplicarEscalaPontoGalho(g.c[0], g.c[1], esc);
@@ -1802,7 +1822,7 @@
       desenharCamadaDeFlores(ctx, 0, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY);
 
       // Plano 2: camada sutil de galhos secundários e finos sobre a base da copa (profundidade real)
-      desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, escalaMadeiraAtual, fadeGlobal);
+      desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, escalaMadeiraAtual, fadeGlobal, count);
 
       // Plano 3: flores externas/frontais sobrepondo os galhos finos
       desenharCamadaDeFlores(ctx, 1, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY);
