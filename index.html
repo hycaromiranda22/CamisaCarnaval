@@ -19,28 +19,37 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px 12px 32px;
+      padding: 14px 12px 28px;
       overflow-x: hidden;
     }
 
     header {
       text-align: center;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       width: 100%;
       max-width: 520px;
     }
 
     .badge {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 0.78rem;
       color: #cfe0d4;
-      background: rgba(255,255,255,0.08);
-      padding: 4px 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 5px 14px;
       border-radius: 999px;
       margin-bottom: 10px;
+    }
+
+    .badge-estagio {
+      color: var(--accent);
+      font-weight: 700;
     }
 
     /* Seletor circular de cores dos ipês */
@@ -48,16 +57,17 @@
       display: flex;
       justify-content: center;
       gap: 12px;
-      margin: 8px 0 4px;
+      margin: 6px 0 4px;
     }
 
     .color-dot {
       width: 30px;
       height: 30px;
       border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.3);
+      border: 2px solid rgba(255, 255, 255, 0.3);
       cursor: pointer;
       transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .color-dot.active {
@@ -76,33 +86,48 @@
       width: 100%;
       max-width: 560px;
       position: relative;
-      margin: 2px 0 14px;
+      margin: 2px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     svg#ipe-svg {
       width: 100%;
       height: auto;
+      max-height: min(68dvh, 560px);
       display: block;
-      filter: drop-shadow(0 12px 26px rgba(0,0,0,0.5));
+      filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.5));
+    }
+
+    .galho-path {
+      transition:
+        stroke-dashoffset 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.45s ease;
     }
 
     .flor-node {
       cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .flor-anim {
       transform-box: fill-box;
       transform-origin: center;
-      animation: desabrochar 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      opacity: 0;
+      animation: desabrochar 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    .flor-node:hover .flor-anim {
-      filter: brightness(1.15);
+    .flor-node:hover .flor-anim,
+    .flor-node:focus-visible .flor-anim {
+      filter: brightness(1.18) drop-shadow(0 0 5px rgba(255, 255, 255, 0.45));
     }
 
     @keyframes desabrochar {
-      from { opacity: 0; transform: scale(0.2); }
-      to   { opacity: 1; transform: scale(1); }
+      0%   { opacity: 0; transform: scale(0.15); }
+      75%  { opacity: 1; transform: scale(1.1); }
+      100% { opacity: 1; transform: scale(1); }
     }
 
     /* Botão principal fixo em amarelo */
@@ -115,8 +140,13 @@
       padding: 13px 28px;
       border-radius: 999px;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
-      transition: transform 0.15s;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-add:hover {
+      box-shadow: 0 8px 24px rgba(255, 208, 0, 0.28);
     }
 
     .btn-add:active { transform: scale(0.96); }
@@ -125,7 +155,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.72);
+      background: rgba(0, 0, 0, 0.72);
       display: none;
       align-items: center;
       justify-content: center;
@@ -138,13 +168,13 @@
 
     .modal {
       background: var(--card);
-      border: 1px solid rgba(255,255,255,0.12);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 18px;
       padding: 22px;
       width: 100%;
       max-width: 360px;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
 
     .modal h2 {
@@ -156,7 +186,30 @@
     .modal p {
       font-size: 0.85rem;
       color: #b7c7bc;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+    }
+
+    .modal-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-color-row span {
+      font-size: 0.8rem;
+      color: #dbe8df;
+    }
+
+    .modal-color-row .color-picker {
+      margin: 0;
+      gap: 10px;
+    }
+
+    .modal-color-row .color-dot {
+      width: 24px;
+      height: 24px;
     }
 
     .field {
@@ -175,10 +228,15 @@
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.18);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       background: #0d1611;
       color: #fff;
       font-size: 0.95rem;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: #ffd000;
     }
 
     .modal-actions {
@@ -191,7 +249,7 @@
       flex: 1;
       padding: 11px;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.2);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       background: transparent;
       color: #ddd;
       cursor: pointer;
@@ -212,11 +270,11 @@
 
     /* Animação da pétala sendo escrita */
     .petala-showcase {
-      min-height: 120px;
+      min-height: 132px;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 10px 0 14px;
+      margin: 10px 0 16px;
     }
 
     .petala-shape {
@@ -226,12 +284,32 @@
       border-radius: 65% 35% 65% 35% / 55% 45% 55% 45%;
       font-weight: 800;
       font-size: 1.15rem;
-      line-height: 1.3;
+      line-height: 1.35;
+      min-width: 160px;
       max-width: 280px;
+      min-height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       word-break: break-word;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
       transform: rotate(-4deg);
       animation: flutuar 2.4s ease-in-out infinite;
+    }
+
+    .petala-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background: currentColor;
+      margin-left: 3px;
+      vertical-align: -2px;
+      animation: piscar 0.6s steps(1) infinite;
+    }
+
+    @keyframes piscar {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
     }
 
     @keyframes flutuar {
@@ -252,20 +330,24 @@
   <header>
     <div class="badge" id="contador">Carregando flores...</div>
     <div class="color-picker" aria-label="Escolha a cor da sua flor">
-      <button class="color-dot active" data-cor="amarelo" title="Ipê Amarelo"></button>
-      <button class="color-dot" data-cor="rosa" title="Ipê Rosa"></button>
-      <button class="color-dot" data-cor="roxo" title="Ipê Roxo"></button>
-      <button class="color-dot" data-cor="branco" title="Ipê Branco"></button>
+      <button type="button" class="color-dot active" data-cor="amarelo" title="Ipê Amarelo" aria-label="Ipê Amarelo"></button>
+      <button type="button" class="color-dot" data-cor="rosa" title="Ipê Rosa" aria-label="Ipê Rosa"></button>
+      <button type="button" class="color-dot" data-cor="roxo" title="Ipê Roxo" aria-label="Ipê Roxo"></button>
+      <button type="button" class="color-dot" data-cor="branco" title="Ipê Branco" aria-label="Ipê Branco"></button>
     </div>
   </header>
 
   <div class="tree-container">
-    <svg id="ipe-svg" viewBox="0 0 460 560" xmlns="http://www.w3.org/2000/svg">
+    <svg id="ipe-svg" viewBox="0 85 460 465" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
       <!-- Sombra no chão -->
-      <ellipse cx="230" cy="518" rx="145" ry="18" fill="rgba(0,0,0,0.4)" />
+      <ellipse cx="230" cy="520" rx="145" ry="18" fill="rgba(0,0,0,0.4)" />
 
-      <!-- Tronco, galhos e raízes do Ipê -->
-      <g fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Galhos progressivos (crescem em estágios de trás para frente) -->
+      <g id="camada-galhos" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round"></g>
+
+      <!-- Tronco e raízes fixos do Ipê -->
+      <g id="tronco-raizes" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Raízes -->
         <path d="M210 475 Q175 495 125 516" stroke-width="18" />
         <path d="M216 480 Q190 508 158 528" stroke-width="13" />
         <path d="M250 475 Q285 495 335 516" stroke-width="18" />
@@ -275,27 +357,17 @@
         <path d="M160 503 Q138 518 112 524" stroke-width="7" />
         <path d="M300 503 Q322 518 348 524" stroke-width="7" />
 
-        <path d="M208 485 Q214 380 212 275 Q206 225 186 186" stroke-width="30" />
-        <path d="M252 485 Q246 380 248 275 Q254 225 274 186" stroke-width="30" />
-        <rect x="208" y="270" width="44" height="218" fill="#5c3d2e" stroke="none" />
-
-        <path d="M212 258 Q158 210 102 162" stroke-width="16" />
-        <path d="M248 258 Q302 210 358 162" stroke-width="16" />
-        <path d="M230 232 Q196 160 166 96" stroke-width="13" />
-        <path d="M230 232 Q264 160 294 96" stroke-width="13" />
-        <path d="M230 220 L230 88" stroke-width="12" />
-
-        <path d="M150 198 Q118 188 82 195" stroke-width="7" />
-        <path d="M310 198 Q342 188 378 195" stroke-width="7" />
-        <path d="M180 130 Q145 112 114 118" stroke-width="6" />
-        <path d="M280 130 Q315 112 346 118" stroke-width="6" />
+        <!-- Corpo do tronco -->
+        <path d="M208 485 Q214 380 212 276 Q211 258 206 248" stroke-width="28" />
+        <path d="M252 485 Q246 380 248 276 Q249 258 254 248" stroke-width="28" />
+        <path d="M208 488 L208 256 Q230 242 252 256 L252 488 Z" fill="#5c3d2e" stroke="none" />
       </g>
 
       <!-- Detalhes sutis de casca no tronco -->
       <g fill="none" stroke="#422a1e" stroke-width="2.5" stroke-linecap="round" opacity="0.65">
         <path d="M220 400 Q222 435 216 465" />
         <path d="M240 410 Q238 440 245 470" />
-        <path d="M228 290 Q231 312 227 328" />
+        <path d="M228 286 Q231 308 227 326" />
       </g>
 
       <!-- Frase horizontal fixa em amarelo -->
@@ -312,25 +384,34 @@
       </g>
 
       <!-- Camada das flores -->
-      <g id="camada-flores" transform="translate(30, 10)"></g>
+      <g id="camada-flores"></g>
     </svg>
   </div>
 
-  <button class="btn-add" id="btn-abrir">Colocar meu nome na árvore</button>
+  <button type="button" class="btn-add" id="btn-abrir">Colocar meu nome na árvore</button>
 
   <!-- Modal de resposta -->
   <div class="modal-overlay" id="modal-form">
-    <div class="modal">
-      <h2>Cê é fi de quem?</h2>
-      <p>Escolha a cor da sua flor lá em cima e coloque pai e mãe (ou só um deles).</p>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-form-titulo">
+      <h2 id="modal-form-titulo">Cê é fi de quem?</h2>
+      <p>Escolha a cor da sua flor e coloque pai e mãe (ou só um deles).</p>
+      <div class="modal-color-row">
+        <span>Cor da flor:</span>
+        <div class="color-picker" aria-label="Escolha a cor da sua flor">
+          <button type="button" class="color-dot active" data-cor="amarelo" title="Ipê Amarelo" aria-label="Ipê Amarelo"></button>
+          <button type="button" class="color-dot" data-cor="rosa" title="Ipê Rosa" aria-label="Ipê Rosa"></button>
+          <button type="button" class="color-dot" data-cor="roxo" title="Ipê Roxo" aria-label="Ipê Roxo"></button>
+          <button type="button" class="color-dot" data-cor="branco" title="Ipê Branco" aria-label="Ipê Branco"></button>
+        </div>
+      </div>
       <form id="form-flor">
         <div class="field">
           <label for="input-pai">Pai (opcional)</label>
-          <input id="input-pai" type="text" maxlength="40" placeholder="Ex: João" />
+          <input id="input-pai" type="text" maxlength="40" placeholder="Ex: João" autocomplete="off" />
         </div>
         <div class="field">
           <label for="input-mae">Mãe (opcional)</label>
-          <input id="input-mae" type="text" maxlength="40" placeholder="Ex: Maria" />
+          <input id="input-mae" type="text" maxlength="40" placeholder="Ex: Maria" autocomplete="off" />
         </div>
         <div class="msg-erro" id="msg-erro"></div>
         <div class="modal-actions">
@@ -343,36 +424,385 @@
 
   <!-- Modal da pétala animada -->
   <div class="modal-overlay" id="modal-petala">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="petala-titulo">
       <h2 id="petala-titulo">Nova flor no ipê!</h2>
       <div class="petala-showcase">
         <div class="petala-shape" id="petala-texto"></div>
       </div>
-      <button class="btn-submit" style="width: 100%;" id="btn-fechar-petala">Fechar</button>
+      <button type="button" class="btn-submit" style="width: 100%;" id="btn-fechar-petala">Fechar</button>
     </div>
   </div>
 
   <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
     const CORES = {
-      amarelo: { main: '#ffd000', dark: '#d49a00', text: '#1a1500' },
-      rosa:    { main: '#ff5ca8', dark: '#c72c74', text: '#1a0510' },
-      roxo:    { main: '#9b51e0', dark: '#6c2cb0', text: '#ffffff' },
-      branco:  { main: '#f8fafc', dark: '#cbd5e1', text: '#111827' }
+      amarelo: { main: '#ffd000', stroke: '#c78f00', center: '#7a4a12', text: '#1a1500' },
+      rosa:    { main: '#ff5ca8', stroke: '#c42b72', center: '#ffe066', text: '#1a0510' },
+      roxo:    { main: '#9b51e0', stroke: '#6929a8', center: '#ffe066', text: '#ffffff' },
+      branco:  { main: '#f8fafc', stroke: '#cbd5e1', center: '#eab308', text: '#111827' }
     };
+
+    // Estágios de crescimento conforme o Regente:
+    // 1: 0–15 muda | 2: 16–50 jovem | 3: 51–120 adulta | 4: 120+ copa cheia em guarda-chuva
+    const ESTAGIOS = {
+      1: { nivel: 1, nome: 'Muda',       viewBox: [0, 85, 460, 465] },
+      2: { nivel: 2, nome: 'Jovem',      viewBox: [-25, 20, 510, 530] },
+      3: { nivel: 3, nome: 'Adulta',     viewBox: [-68, -48, 596, 600] },
+      4: { nivel: 4, nome: 'Copa cheia', viewBox: [-136, -110, 732, 662] }
+    };
+
+    // Galhos definidos como curvas Bézier quadráticas (p0 -> c -> p1),
+    // crescendo de dentro para fora a partir do topo do tronco (x=230, y=248)
+    const GALHOS = [
+      // Estágio 1 — Muda (0–15 flores)
+      { id: 's1-l1', estagio: 1, p0: [212, 258], c: [170, 220], p1: [124, 178], width: 15 },
+      { id: 's1-r1', estagio: 1, p0: [248, 258], c: [290, 220], p1: [336, 178], width: 15 },
+      { id: 's1-ml', estagio: 1, p0: [222, 248], c: [196, 196], p1: [172, 138], width: 13 },
+      { id: 's1-mr', estagio: 1, p0: [238, 248], c: [264, 196], p1: [288, 138], width: 13 },
+      { id: 's1-c',  estagio: 1, p0: [230, 246], c: [228, 190], p1: [230, 128], width: 12 },
+      { id: 's1-tl', estagio: 1, p0: [169, 219], c: [144, 206], p1: [118, 210], width: 7 },
+      { id: 's1-tr', estagio: 1, p0: [291, 219], c: [316, 206], p1: [342, 210], width: 7 },
+
+      // Estágio 2 — Jovem (16–50 flores)
+      { id: 's2-l1',   estagio: 2, p0: [124, 178], c: [92, 150],  p1: [58, 136],  width: 10.5 },
+      { id: 's2-r1',   estagio: 2, p0: [336, 178], c: [368, 150], p1: [402, 136], width: 10.5 },
+      { id: 's2-l2',   estagio: 2, p0: [118, 210], c: [88, 200],  p1: [58, 208],  width: 6 },
+      { id: 's2-r2',   estagio: 2, p0: [342, 210], c: [372, 200], p1: [402, 208], width: 6 },
+      { id: 's2-ml1',  estagio: 2, p0: [172, 138], c: [140, 108], p1: [104, 94],  width: 9 },
+      { id: 's2-mr1',  estagio: 2, p0: [288, 138], c: [320, 108], p1: [356, 94],  width: 9 },
+      { id: 's2-ml2',  estagio: 2, p0: [172, 138], c: [174, 100], p1: [164, 68],  width: 8 },
+      { id: 's2-mr2',  estagio: 2, p0: [288, 138], c: [286, 100], p1: [296, 68],  width: 8 },
+      { id: 's2-cl',   estagio: 2, p0: [230, 128], c: [212, 94],  p1: [202, 62],  width: 8 },
+      { id: 's2-cr',   estagio: 2, p0: [230, 128], c: [248, 94],  p1: [258, 62],  width: 8 },
+      { id: 's2-in-l', estagio: 2, p0: [124, 178], c: [128, 152], p1: [142, 134], width: 6 },
+      { id: 's2-in-r', estagio: 2, p0: [336, 178], c: [332, 152], p1: [318, 134], width: 6 },
+
+      // Estágio 3 — Adulta (51–120 flores)
+      { id: 's3-l1',    estagio: 3, p0: [58, 136],  c: [20, 116],  p1: [-18, 122], width: 7.5 },
+      { id: 's3-r1',    estagio: 3, p0: [402, 136], c: [440, 116], p1: [478, 122], width: 7.5 },
+      { id: 's3-l2',    estagio: 3, p0: [58, 208],  c: [24, 198],  p1: [-6, 204],  width: 5 },
+      { id: 's3-r2',    estagio: 3, p0: [402, 208], c: [436, 198], p1: [466, 204], width: 5 },
+      { id: 's3-ul1',   estagio: 3, p0: [104, 94],  c: [64, 70],   p1: [22, 68],   width: 7 },
+      { id: 's3-ur1',   estagio: 3, p0: [356, 94],  c: [396, 70],  p1: [438, 68],  width: 7 },
+      { id: 's3-ul2',   estagio: 3, p0: [104, 94],  c: [90, 58],   p1: [72, 30],   width: 6.5 },
+      { id: 's3-ur2',   estagio: 3, p0: [356, 94],  c: [370, 58],  p1: [388, 30],  width: 6.5 },
+      { id: 's3-cl1',   estagio: 3, p0: [164, 68],  c: [142, 36],  p1: [120, 12],  width: 6.5 },
+      { id: 's3-cr1',   estagio: 3, p0: [296, 68],  c: [318, 36],  p1: [340, 12],  width: 6.5 },
+      { id: 's3-tl',    estagio: 3, p0: [202, 62],  c: [186, 26],  p1: [174, -4],  width: 6 },
+      { id: 's3-tr',    estagio: 3, p0: [258, 62],  c: [274, 26],  p1: [286, -4],  width: 6 },
+      { id: 's3-tc',    estagio: 3, p0: [230, 128], c: [230, 58],  p1: [230, -10], width: 6.5 },
+      { id: 's3-mid-l', estagio: 3, p0: [58, 136],  c: [38, 158],  p1: [14, 166],  width: 5.5 },
+      { id: 's3-mid-r', estagio: 3, p0: [402, 136], c: [422, 158], p1: [446, 166], width: 5.5 },
+
+      // Estágio 4 — Copa cheia em formato de guarda-chuva (121+ flores)
+      { id: 's4-umb-l1',  estagio: 4, p0: [-18, 122], c: [-58, 118], p1: [-90, 148], width: 5.2 },
+      { id: 's4-umb-r1',  estagio: 4, p0: [478, 122], c: [518, 118], p1: [550, 148], width: 5.2 },
+      { id: 's4-umb-l2',  estagio: 4, p0: [-6, 204],  c: [-40, 202], p1: [-68, 216], width: 4.2 },
+      { id: 's4-umb-r2',  estagio: 4, p0: [466, 204], c: [500, 202], p1: [528, 216], width: 4.2 },
+      { id: 's4-umb-l3',  estagio: 4, p0: [22, 68],   c: [-24, 58],  p1: [-64, 82],  width: 5.2 },
+      { id: 's4-umb-r3',  estagio: 4, p0: [438, 68],  c: [484, 58],  p1: [524, 82],  width: 5.2 },
+      { id: 's4-dome-l1', estagio: 4, p0: [72, 30],   c: [28, 8],    p1: [-18, 22],  width: 5 },
+      { id: 's4-dome-r1', estagio: 4, p0: [388, 30],  c: [432, 8],   p1: [478, 22],  width: 5 },
+      { id: 's4-dome-l2', estagio: 4, p0: [120, 12],  c: [86, -20],  p1: [44, -30],  width: 4.8 },
+      { id: 's4-dome-r2', estagio: 4, p0: [340, 12],  c: [374, -20], p1: [416, -30], width: 4.8 },
+      { id: 's4-dome-l3', estagio: 4, p0: [174, -4],  c: [148, -38], p1: [112, -52], width: 4.8 },
+      { id: 's4-dome-r3', estagio: 4, p0: [286, -4],  c: [312, -38], p1: [348, -52], width: 4.8 },
+      { id: 's4-peak-l',  estagio: 4, p0: [230, -10], c: [204, -46], p1: [176, -62], width: 4.8 },
+      { id: 's4-peak-r',  estagio: 4, p0: [230, -10], c: [256, -46], p1: [284, -62], width: 4.8 },
+      { id: 's4-peak-c',  estagio: 4, p0: [230, -10], c: [230, -42], p1: [230, -68], width: 4.8 },
+      { id: 's4-fill-l1', estagio: 4, p0: [-18, 122], c: [-42, 156], p1: [-56, 180], width: 4.4 },
+      { id: 's4-fill-r1', estagio: 4, p0: [478, 122], c: [502, 156], p1: [516, 180], width: 4.4 },
+      { id: 's4-fill-l2', estagio: 4, p0: [22, 68],   c: [-4, 92],   p1: [-34, 98],  width: 4.4 },
+      { id: 's4-fill-r2', estagio: 4, p0: [438, 68],  c: [464, 92],  p1: [494, 98],  width: 4.4 }
+    ];
+
+    // Pré-calcula comprimento aproximado de cada galho para amostragem ponderada
+    GALHOS.forEach(g => {
+      const dx1 = g.c[0] - g.p0[0], dy1 = g.c[1] - g.p0[1];
+      const dx2 = g.p1[0] - g.c[0], dy2 = g.p1[1] - g.c[1];
+      g.peso = Math.max(20, Math.hypot(dx1, dy1) + Math.hypot(dx2, dy2));
+    });
 
     let corEscolhida = 'amarelo';
     let timerEscrita = null;
+    let floresAtuais = [];
+    let estagioAtual = 0;
+    let viewBoxAtual = [...ESTAGIOS[1].viewBox];
+    let animViewBoxId = null;
 
+    const svgIpe = document.getElementById('ipe-svg');
+    const camadaGalhos = document.getElementById('camada-galhos');
     const camadaFlores = document.getElementById('camada-flores');
     const contador = document.getElementById('contador');
+    const galhoEls = new Map();
+    const florEls = new Map();
 
-    // Seleciona apenas a cor da PRÓXIMA flor (não muda o site nem as flores antigas)
-    document.querySelectorAll('.color-dot').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.color-dot').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        corEscolhida = btn.dataset.cor;
+    function obterEstagio(total) {
+      if (total <= 15) return ESTAGIOS[1];
+      if (total <= 50) return ESTAGIOS[2];
+      if (total <= 120) return ESTAGIOS[3];
+      return ESTAGIOS[4];
+    }
+
+    function obterViewBoxAlvo(total, estagio) {
+      const base = [...estagio.viewBox];
+      // Se a copa cheia passar de 220 flores, abre um pouco mais o enquadramento com folga
+      if (estagio.nivel === 4 && total > 220) {
+        const extra = Math.min((total - 220) / 180, 1);
+        base[0] -= 18 * extra;
+        base[1] -= 12 * extra;
+        base[2] += 36 * extra;
+        base[3] += 16 * extra;
+      }
+      return base;
+    }
+
+    function animarViewBox(alvo, imediato = false) {
+      if (animViewBoxId) {
+        cancelAnimationFrame(animViewBoxId);
+        animViewBoxId = null;
+      }
+
+      if (imediato) {
+        viewBoxAtual = [...alvo];
+        svgIpe.setAttribute('viewBox', viewBoxAtual.map(v => v.toFixed(1)).join(' '));
+        return;
+      }
+
+      const inicio = [...viewBoxAtual];
+      const mesmaCaixa = inicio.every((v, i) => Math.abs(v - alvo[i]) < 0.2);
+      if (mesmaCaixa) return;
+
+      const duracao = 900;
+      const t0 = performance.now();
+
+      function passo(agora) {
+        const p = Math.min(1, (agora - t0) / duracao);
+        const ease = p < 0.5
+          ? 4 * p * p * p
+          : 1 - Math.pow(-2 * p + 2, 3) / 2;
+
+        viewBoxAtual = inicio.map((v, i) => v + (alvo[i] - v) * ease);
+        svgIpe.setAttribute('viewBox', viewBoxAtual.map(v => v.toFixed(1)).join(' '));
+
+        if (p < 1) {
+          animViewBoxId = requestAnimationFrame(passo);
+        } else {
+          animViewBoxId = null;
+        }
+      }
+
+      animViewBoxId = requestAnimationFrame(passo);
+    }
+
+    // Cria todos os caminhos dos galhos ocultos prontos para crescer suavemente
+    function inicializarGalhos() {
+      camadaGalhos.innerHTML = '';
+      GALHOS.forEach(g => {
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', `M ${g.p0[0]} ${g.p0[1]} Q ${g.c[0]} ${g.c[1]} ${g.p1[0]} ${g.p1[1]}`);
+        path.setAttribute('stroke-width', String(g.width));
+        path.setAttribute('class', 'galho-path');
+        path.dataset.estagio = String(g.estagio);
+        camadaGalhos.appendChild(path);
+
+        const len = Math.ceil(path.getTotalLength()) + 2;
+        path.style.strokeDasharray = `${len}`;
+        path.style.strokeDashoffset = `${len}`;
+        path.style.opacity = '0';
+        galhoEls.set(g.id, { path, len, estagio: g.estagio });
       });
+    }
+
+    function atualizarGalhos(nivelAlvo) {
+      const nivelAnterior = estagioAtual;
+      let idxPorEstagio = { 1: 0, 2: 0, 3: 0, 4: 0 };
+
+      GALHOS.forEach(g => {
+        const info = galhoEls.get(g.id);
+        if (!info) return;
+
+        const ativo = g.estagio <= nivelAlvo;
+        if (ativo) {
+          const recemDesbloqueado = g.estagio > nivelAnterior;
+          const atraso = recemDesbloqueado
+            ? (g.estagio - Math.max(1, nivelAnterior)) * 180 + (idxPorEstagio[g.estagio] * 28)
+            : 0;
+          idxPorEstagio[g.estagio]++;
+          info.path.style.transitionDelay = `${atraso}ms`;
+          info.path.style.strokeDashoffset = '0';
+          info.path.style.opacity = '1';
+        } else {
+          info.path.style.transitionDelay = '0ms';
+          info.path.style.strokeDashoffset = `${info.len}`;
+          info.path.style.opacity = '0';
+        }
+      });
+
+      estagioAtual = nivelAlvo;
+    }
+
+    // PRNG determinístico (Mulberry32) usando o id da flor como semente
+    function criarPRNG(semente) {
+      let a = (Number(semente) * 2654435761) >>> 0;
+      if (a === 0) a = 0x9e3779b9;
+      return function () {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Avalia ponto e vetor normal unitário na curva Bézier quadrática do galho
+    function pontoNoGalho(g, t) {
+      const mt = 1 - t;
+      const x = mt * mt * g.p0[0] + 2 * mt * t * g.c[0] + t * t * g.p1[0];
+      const y = mt * mt * g.p0[1] + 2 * mt * t * g.c[1] + t * t * g.p1[1];
+      const tx = 2 * mt * (g.c[0] - g.p0[0]) + 2 * t * (g.p1[0] - g.c[0]);
+      const ty = 2 * mt * (g.c[1] - g.p0[1]) + 2 * t * (g.p1[1] - g.c[1]);
+      const norm = Math.hypot(tx, ty) || 1;
+      return { x, y, nx: -ty / norm, ny: tx / norm, ux: tx / norm, uy: ty / norm };
+    }
+
+    function escolherGalhoPonderado(pool, rng) {
+      let soma = 0;
+      for (let i = 0; i < pool.length; i++) soma += pool[i].peso;
+      let r = rng() * soma;
+      for (let i = 0; i < pool.length; i++) {
+        r -= pool[i].peso;
+        if (r <= 0) return pool[i];
+      }
+      return pool[pool.length - 1];
+    }
+
+    function amostrarCandidato(pool, rng, spread) {
+      const galho = escolherGalhoPonderado(pool, rng);
+      // Favorece o meio e a ponta dos galhos para formar cachos naturais de ipê
+      const t = 0.28 + Math.pow(rng(), 0.8) * 0.72;
+      const pt = pontoNoGalho(galho, t);
+      const offsetNormal = (rng() - 0.5) * 2 * spread;
+      const offsetPonta = t > 0.86 ? (rng() * 14) : 0;
+
+      const x = pt.x + pt.nx * offsetNormal + pt.ux * offsetPonta;
+      // Garante que nenhuma flor cubra a faixa "CÊ É FI DE QUEM?"
+      const y = Math.min(234, pt.y + pt.ny * offsetNormal + pt.uy * offsetPonta);
+      return { x, y };
+    }
+
+    function distanciaMinima(cand, colocadas) {
+      let minSq = Infinity;
+      for (let i = 0; i < colocadas.length; i++) {
+        const dx = cand.x - colocadas[i].x;
+        const dy = cand.y - colocadas[i].y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < minSq) minSq = dSq;
+      }
+      return Math.sqrt(minSq);
+    }
+
+    // Calcula posições determinísticas (semente = flor.id) sobre os galhos ativos sem sobreposição
+    function calcularLayoutFlores(flores, nivelAtivo) {
+      const ordenadas = [...flores].sort((a, b) => Number(a.id) - Number(b.id));
+      const galhosPorEstagio = {
+        1: GALHOS.filter(g => g.estagio === 1),
+        2: GALHOS.filter(g => g.estagio === 2),
+        3: GALHOS.filter(g => g.estagio === 3),
+        4: GALHOS.filter(g => g.estagio === 4)
+      };
+      const galhosAtivos = GALHOS.filter(g => g.estagio <= nivelAtivo);
+
+      const minDistPorCamada = { 1: 29, 2: 26, 3: 24, 4: 22 };
+      const spreadPorCamada  = { 1: 20, 2: 23, 3: 26, 4: 30 };
+
+      // Escala suave para manter boa leitura no celular quando a copa fica muito cheia
+      const total = ordenadas.length;
+      const escalaGlobal = total <= 15 ? 1.04
+        : total <= 50 ? 0.96
+        : total <= 120 ? 0.90
+        : total <= 200 ? 0.84
+        : total <= 280 ? 0.78
+        : 0.73;
+
+      const colocadas = [];
+      const mapa = new Map();
+
+      ordenadas.forEach((flor, idx) => {
+        const camada = idx < 15 ? 1 : idx < 50 ? 2 : idx < 120 ? 3 : 4;
+        const poolPrincipal = galhosPorEstagio[camada];
+        const rng = criarPRNG(flor.id || (idx + 1));
+
+        // Características visuais determinísticas por flor
+        const rotacao = +(rng() * 360).toFixed(1);
+        const variacaoEscala = 0.88 + rng() * 0.24;
+        const escala = +(escalaGlobal * variacaoEscala).toFixed(3);
+
+        let minDist = minDistPorCamada[camada];
+        if (camada === 4 && idx > 210) minDist = 19.5;
+        if (camada === 4 && idx > 280) minDist = 17.5;
+
+        const spread = spreadPorCamada[camada];
+        let escolhido = null;
+
+        // 1ª tentativa: galhos da camada correspondente respeitando minDist
+        for (let k = 0; k < 64; k++) {
+          const cand = amostrarCandidato(poolPrincipal, rng, spread);
+          if (distanciaMinima(cand, colocadas) >= minDist) {
+            escolhido = cand;
+            break;
+          }
+        }
+
+        // 2ª tentativa: qualquer galho ativo com folga levemente adaptada
+        if (!escolhido) {
+          const distRelax = minDist * 0.86;
+          for (let k = 0; k < 56; k++) {
+            const cand = amostrarCandidato(galhosAtivos, rng, spread + 6);
+            if (distanciaMinima(cand, colocadas) >= distRelax) {
+              escolhido = cand;
+              break;
+            }
+          }
+        }
+
+        // 3ª tentativa (Mitchell's Best-Candidate): escolhe o ponto mais livre da copa
+        if (!escolhido) {
+          let melhorDist = -1;
+          for (let k = 0; k < 64; k++) {
+            const cand = amostrarCandidato(galhosAtivos, rng, spread + 10);
+            const d = distanciaMinima(cand, colocadas);
+            if (d > melhorDist) {
+              melhorDist = d;
+              escolhido = cand;
+            }
+          }
+        }
+
+        const pos = {
+          x: +escolhido.x.toFixed(1),
+          y: +escolhido.y.toFixed(1),
+          rotacao,
+          escala
+        };
+
+        colocadas.push(pos);
+        mapa.set(flor.id, pos);
+      });
+
+      return mapa;
+    }
+
+    // Seleciona apenas a cor da PRÓXIMA flor (não altera tema, tronco ou flores existentes)
+    function definirCorEscolhida(cor) {
+      corEscolhida = cor;
+      document.querySelectorAll('.color-dot').forEach(dot => {
+        dot.classList.toggle('active', dot.dataset.cor === cor);
+      });
+    }
+
+    document.querySelectorAll('.color-dot').forEach(btn => {
+      btn.addEventListener('click', () => definirCorEscolhida(btn.dataset.cor));
     });
 
     function formatarTexto(pai, mae) {
@@ -380,40 +810,101 @@
       return pai || mae || '';
     }
 
-    function criarFlorSVG(flor) {
-      // Grupo externo controla APENAS a posição (translate)
-      const gPos = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    function criarElementoFlor(flor, layout, atrasoMs) {
+      const gPos = document.createElementNS(SVG_NS, 'g');
       gPos.setAttribute('class', 'flor-node');
-      gPos.setAttribute('transform', `translate(${flor.pos_x}, ${flor.pos_y})`);
+      gPos.setAttribute('role', 'button');
+      gPos.setAttribute('tabindex', '0');
+      gPos.setAttribute('aria-label', `Abrir flor de ${formatarTexto(flor.pai, flor.mae)}`);
+      gPos.setAttribute('transform', `translate(${layout.x}, ${layout.y}) scale(${layout.escala})`);
 
-      // Grupo interno controla APENAS a animação de desabrochar (scale)
-      const gAnim = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      const gAnim = document.createElementNS(SVG_NS, 'g');
       gAnim.setAttribute('class', 'flor-anim');
+      gAnim.style.animationDelay = `${atrasoMs}ms`;
+
+      // Área de toque confortável no celular
+      const hit = document.createElementNS(SVG_NS, 'circle');
+      hit.setAttribute('r', '17');
+      hit.setAttribute('fill', 'transparent');
+      gAnim.appendChild(hit);
 
       const estiloCor = CORES[flor.cor] || CORES.amarelo;
-      const rotacao = (flor.id * 37) % 360;
 
       for (let i = 0; i < 5; i++) {
-        const p = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        const ang = rotacao + i * 72;
+        const p = document.createElementNS(SVG_NS, 'ellipse');
+        const ang = layout.rotacao + i * 72;
         p.setAttribute('cx', '0');
-        p.setAttribute('cy', '-9');
-        p.setAttribute('rx', '6.5');
-        p.setAttribute('ry', '9.5');
+        p.setAttribute('cy', '-8.5');
+        p.setAttribute('rx', '6.2');
+        p.setAttribute('ry', '9');
         p.setAttribute('fill', estiloCor.main);
-        p.setAttribute('opacity', '0.94');
-        p.setAttribute('transform', `rotate(${ang})`);
+        p.setAttribute('stroke', estiloCor.stroke);
+        p.setAttribute('stroke-width', '0.8');
+        p.setAttribute('stroke-opacity', '0.55');
+        p.setAttribute('opacity', '0.96');
+        p.setAttribute('transform', `rotate(${ang.toFixed(1)})`);
         gAnim.appendChild(p);
       }
 
-      const miolo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      miolo.setAttribute('r', '3.5');
-      miolo.setAttribute('fill', '#7a4a12');
+      const miolo = document.createElementNS(SVG_NS, 'circle');
+      miolo.setAttribute('r', '3.4');
+      miolo.setAttribute('fill', estiloCor.center);
       gAnim.appendChild(miolo);
 
       gPos.appendChild(gAnim);
-      gPos.addEventListener('click', () => abrirPetala(flor, 'Flor desta árvore'));
-      camadaFlores.appendChild(gPos);
+
+      const abrir = () => abrirPetala(flor, 'Flor desta árvore');
+      gPos.addEventListener('click', abrir);
+      gPos.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          abrir();
+        }
+      });
+
+      return gPos;
+    }
+
+    function atualizarContador(total, estagio) {
+      const textoFlores = total === 1 ? '1 flor neste ipê' : `${total} flores neste ipê`;
+      contador.innerHTML = `${textoFlores} <span class="badge-estagio">· ${estagio.nome}</span>`;
+    }
+
+    function renderizarArvore(flores, { novaFlorId = null, cargaInicial = false } = {}) {
+      floresAtuais = [...flores].sort((a, b) => Number(a.id) - Number(b.id));
+      const total = floresAtuais.length;
+      const estagio = obterEstagio(total);
+
+      atualizarContador(total, estagio);
+      atualizarGalhos(estagio.nivel);
+      animarViewBox(obterViewBoxAlvo(total, estagio), false);
+
+      const layoutMapa = calcularLayoutFlores(floresAtuais, estagio.nivel);
+
+      // Remove nós que eventualmente não estejam mais na lista
+      const idsAtuais = new Set(floresAtuais.map(f => f.id));
+      for (const [id, el] of florEls.entries()) {
+        if (!idsAtuais.has(id)) {
+          el.remove();
+          florEls.delete(id);
+        }
+      }
+
+      floresAtuais.forEach((flor, idx) => {
+        const layout = layoutMapa.get(flor.id);
+        const existente = florEls.get(flor.id);
+
+        if (existente) {
+          existente.setAttribute('transform', `translate(${layout.x}, ${layout.y}) scale(${layout.escala})`);
+        } else {
+          const atraso = flor.id === novaFlorId
+            ? 80
+            : (cargaInicial ? Math.min(260 + idx * 14, 1200) : 40);
+          const el = criarElementoFlor(flor, layout, atraso);
+          camadaFlores.appendChild(el);
+          florEls.set(flor.id, el);
+        }
+      });
     }
 
     function abrirPetala(flor, titulo) {
@@ -426,15 +917,22 @@
       elTitulo.textContent = titulo;
       elTexto.style.background = c.main;
       elTexto.style.color = c.text;
-      elTexto.textContent = '';
+      elTexto.style.boxShadow = `0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 2px ${c.stroke}55`;
+      elTexto.innerHTML = '<span id="petala-conteudo"></span><span class="petala-cursor" aria-hidden="true"></span>';
       modal.classList.add('open');
+
+      const spanConteudo = document.getElementById('petala-conteudo');
+      const cursor = elTexto.querySelector('.petala-cursor');
 
       clearInterval(timerEscrita);
       let i = 0;
       timerEscrita = setInterval(() => {
-        elTexto.textContent += textoCompleto.charAt(i);
+        spanConteudo.textContent += textoCompleto.charAt(i);
         i++;
-        if (i >= textoCompleto.length) clearInterval(timerEscrita);
+        if (i >= textoCompleto.length) {
+          clearInterval(timerEscrita);
+          if (cursor) cursor.remove();
+        }
       }, 65);
     }
 
@@ -443,13 +941,18 @@
         const res = await fetch('/api/flores');
         if (!res.ok) throw new Error('Falha ao carregar');
         const lista = await res.json();
-        camadaFlores.innerHTML = '';
-        lista.forEach(criarFlorSVG);
-        contador.textContent = lista.length === 1
-          ? '1 flor neste ipê'
-          : `${lista.length} flores neste ipê`;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            renderizarArvore(Array.isArray(lista) ? lista : [], { cargaInicial: true });
+          });
+        });
       } catch {
-        contador.textContent = 'Offline — conecte a API na Vercel';
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            atualizarGalhos(1);
+            contador.textContent = 'Offline — conecte a API na Vercel';
+          });
+        });
       }
     }
 
@@ -457,15 +960,35 @@
     const modalPetala = document.getElementById('modal-petala');
     const msgErro = document.getElementById('msg-erro');
 
+    function fecharModais() {
+      clearInterval(timerEscrita);
+      modalForm.classList.remove('open');
+      modalPetala.classList.remove('open');
+    }
+
     document.getElementById('btn-abrir').onclick = () => {
       msgErro.textContent = '';
       modalForm.classList.add('open');
+      setTimeout(() => document.getElementById('input-pai').focus(), 60);
     };
     document.getElementById('btn-fechar-form').onclick = () => modalForm.classList.remove('open');
     document.getElementById('btn-fechar-petala').onclick = () => {
       clearInterval(timerEscrita);
       modalPetala.classList.remove('open');
     };
+
+    modalForm.addEventListener('click', (e) => {
+      if (e.target === modalForm) modalForm.classList.remove('open');
+    });
+    modalPetala.addEventListener('click', (e) => {
+      if (e.target === modalPetala) {
+        clearInterval(timerEscrita);
+        modalPetala.classList.remove('open');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fecharModais();
+    });
 
     document.getElementById('form-flor').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -491,9 +1014,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Erro ao salvar');
 
-        criarFlorSVG(data);
-        const total = camadaFlores.children.length;
-        contador.textContent = total === 1 ? '1 flor neste ipê' : `${total} flores neste ipê`;
+        renderizarArvore([...floresAtuais, data], { novaFlorId: data.id });
 
         document.getElementById('form-flor').reset();
         modalForm.classList.remove('open');
@@ -506,6 +1027,7 @@
       }
     });
 
+    inicializarGalhos();
     carregarFlores();
   </script>
 </body>
