@@ -511,10 +511,22 @@
       amarelo: { idx: 0, main: '#ffd000', stroke: '#c78f00', center: '#7a4a12', text: '#1a1500' },
       rosa:    { idx: 1, main: '#ff5ca8', stroke: '#c42b72', center: '#ffe066', text: '#1a0510' },
       roxo:    { idx: 2, main: '#9b51e0', stroke: '#6929a8', center: '#ffe066', text: '#ffffff' },
-      branco:  { idx: 3, main: '#f8fafc', stroke: '#cbd5e1', center: '#eab308', text: '#111827' }
+      branco:  { idx: 3, main: '#f8fafc', stroke: '#cbd5e1', center: '#eab308', text: '#111827' },
+      // Cor exclusiva (não exibida no seletor público) para a flor dos pais (id === 1 / cor === 'azul')
+      azul:    { idx: 4, main: '#2f80ed', glow: '#56ccf2', stroke: '#bae6fd', center: '#ffe066', text: '#ffffff' }
     };
-    const CORES_ORDEM = [CORES.amarelo, CORES.rosa, CORES.roxo, CORES.branco];
+    const CORES_ORDEM = [CORES.amarelo, CORES.rosa, CORES.roxo, CORES.branco, CORES.azul];
     const LISTA_CORES = ['amarelo', 'rosa', 'roxo', 'branco'];
+
+    function ehFlorEspecial(flor) {
+      if (!flor) return false;
+      return Number(flor.id) === 1 || flor.cor === 'azul';
+    }
+
+    function resolverCorFlor(flor) {
+      if (ehFlorEspecial(flor)) return 'azul';
+      return CORES[flor && flor.cor] ? flor.cor : 'amarelo';
+    }
 
     // Estágios de crescimento conforme o Regente (expandidos até 1.000 flores):
     // 1: 0–30 muda (já com galhos primários + ramificações secundárias de base) | 2: 31–150 jovem | 3: 151–400 adulta | 4: 401–1.000 copa cheia
@@ -674,6 +686,7 @@
       scales: new Float32Array(0),
       corIdx: new Uint8Array(0),
       camadaProf: new Uint8Array(0),
+      especiaisIdx: [],
       atrasos: new Float32Array(0),
       mapaPorId: new Map(),
       escalaGlobal: 1,
@@ -737,6 +750,9 @@
     }
 
     function gerarFlorFicticiaDeterministica(id) {
+      if (Number(id) === 1) {
+        return { id: 1, pai: 'Tunico', mae: 'Alcione', cor: 'azul' };
+      }
       const rng = criarPRNG(id * 7919 + 13);
       const cor = LISTA_CORES[Math.floor(rng() * LISTA_CORES.length)];
       const nomePai = NOMES_PAIS[Math.floor(rng() * NOMES_PAIS.length)];
@@ -794,6 +810,15 @@
       for (let i = 0; i < qtdAmostra; i++) {
         const f = ordenadas[Math.round(i * passo)];
         if (!idsIncluidos.has(f.id)) {
+          idsIncluidos.add(f.id);
+          escolhidas.push(f);
+        }
+      }
+
+      // Garante que flores especiais (id === 1 / cor === 'azul') nunca sejam descartadas pela amostragem
+      for (let i = 0; i < ordenadas.length; i++) {
+        const f = ordenadas[i];
+        if (ehFlorEspecial(f) && !idsIncluidos.has(f.id)) {
           idsIncluidos.add(f.id);
           escolhidas.push(f);
         }
@@ -1334,7 +1359,19 @@
       return minSq;
     }
 
-    // Calcula layout determinístico em TypedArrays compactos com profundidade (fundo x frente)
+    // Posição fixa no topo central do caule apical (x = 230, forquilha apical de s1-c) acompanhando a escala da madeira
+    function obterPosicaoCauleApical(esc = escalaMadeiraAtual, indiceEspecial = 0) {
+      const base = aplicarEscalaPontoGalho(230, 128, esc);
+      if (indiceEspecial === 0) return { x: 230, y: base.y };
+      const lado = indiceEspecial % 2 === 1 ? -1 : 1;
+      const passo = Math.ceil(indiceEspecial / 2);
+      return {
+        x: 230 + lado * passo * 16 * esc.galhosSx,
+        y: base.y - passo * 6 * esc.galhosSy
+      };
+    }
+
+    // Calcula layout determinístico em TypedArrays compactos com profundidade (fundo x frente x apical especial)
     function construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial, esc) {
       const count = listaRender.length;
       const galhosPorEstagio = new Map();
@@ -1380,7 +1417,8 @@
       const rots = new Float32Array(count);
       const scales = new Float32Array(count);
       const corIdx = new Uint8Array(count);
-      const camadaProf = new Uint8Array(count); // 0 = atrás dos galhos finos | 1 = flores externas à frente
+      const camadaProf = new Uint8Array(count); // 0 = fundo | 1 = frente | 2 = flor especial no caule apical
+      const especiaisIdx = [];
       const atrasos = new Float32Array(count);
       const mapaPorId = new Map();
       const usarGrade = count <= 2500;
@@ -1388,6 +1426,39 @@
 
       for (let idx = 0; idx < count; idx++) {
         const flor = listaRender[idx];
+        const ehEspecial = ehFlorEspecial(flor);
+        const corEfetiva = resolverCorFlor(flor);
+        const estilo = CORES[corEfetiva] || CORES.amarelo;
+
+        if (ehEspecial) {
+          const posApical = obterPosicaoCauleApical(esc, especiaisIdx.length);
+          const rotRad = 0;
+          const escalaEsp = Math.max(escalaGlobal * 1.18, 0.76);
+
+          if (usarGrade) inserirNaGrade(grade, posApical.x, posApical.y);
+
+          xs[idx] = posApical.x;
+          ys[idx] = posApical.y;
+          rots[idx] = rotRad;
+          scales[idx] = escalaEsp;
+          corIdx[idx] = CORES.azul.idx;
+          camadaProf[idx] = 2;
+          especiaisIdx.push(idx);
+
+          const ehNova = flor.id === novaFlorId;
+          atrasos[idx] = ehNova ? 40 : (cargaInicial && count <= 400 ? 160 : 0);
+
+          mapaPorId.set(flor.id, {
+            idx,
+            x: posApical.x,
+            y: posApical.y,
+            rot: rotRad,
+            escala: escalaEsp,
+            flor
+          });
+          continue;
+        }
+
         const ordem = amostrado ? Number(flor.id) : (idx + 1);
         const camada = ordem <= 30 ? 1
           : ordem <= 150 ? 2
@@ -1401,7 +1472,6 @@
 
         const rotRad = rng() * PI2;
         const escala = escalaGlobal * (0.88 + rng() * 0.24);
-        const estilo = CORES[flor.cor] || CORES.amarelo;
 
         // Com poucas flores (Estágio 1, 0–30), flores pousam harmonicamente sobre os galhos base,
         // deixando pontas livres visíveis para convidar novas pessoas a participarem
@@ -1519,6 +1589,7 @@
         scales,
         corIdx,
         camadaProf,
+        especiaisIdx,
         atrasos,
         mapaPorId,
         escalaGlobal,
@@ -1761,7 +1832,62 @@
       }
     }
 
-    // Renderização principal em Canvas 2D com profundidade em 3 planos (fundo -> galhos sutis -> frente)
+    // Renderiza a(s) flor(es) especial(is) azul(is) sempre na camada mais frontal com brilho/contorno sutil
+    function desenharFloresEspeciaisNoCanvas(ctx, fadeGlobal, agora, minX, maxX, minY, maxY, usarVetorPuro) {
+      const { especiaisIdx, xs, ys, rots, scales, atrasos, count } = cenaFlores;
+      if (!especiaisIdx || especiaisIdx.length === 0) return;
+
+      const estiloAzul = CORES.azul;
+      const dtEntrada = animEntradaEstado ? (agora - animEntradaEstado.inicio) : 9999;
+
+      for (let k = 0; k < especiaisIdx.length; k++) {
+        const i = especiaisIdx[k];
+        const x = xs[i];
+        const y = ys[i];
+        if (x < minX || x > maxX || y < minY || y > maxY) continue;
+
+        let s = scales[i];
+        let alpha = fadeGlobal;
+
+        if (animEntradaEstado && animEntradaEstado.tipo === 'individual') {
+          const p = (dtEntrada - atrasos[i]) / 420;
+          if (p <= 0) continue;
+          if (p < 1) {
+            const ease = 1 - Math.pow(1 - p, 3);
+            s *= 0.2 + 0.8 * ease;
+            alpha *= Math.min(1, p * 1.6);
+          }
+        } else if (animEntradaEstado && animEntradaEstado.tipo === 'nova' && i === animEntradaEstado.alvoIdx) {
+          const p = Math.min(1, dtEntrada / 460);
+          const ease = 1 - Math.pow(1 - p, 3);
+          s *= 0.2 + 0.8 * ease;
+        }
+
+        const raioBrilho = 21 * s;
+        ctx.save();
+        // Brilho externo azul celeste suave para manter destaque mesmo na copa cheia
+        ctx.globalAlpha = alpha * 0.34;
+        ctx.fillStyle = estiloAzul.glow;
+        ctx.beginPath();
+        ctx.arc(x, y, raioBrilho * 1.28, 0, PI2);
+        ctx.fill();
+
+        // Contorno luminoso discreto ao redor da flor apical
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.strokeStyle = estiloAzul.stroke;
+        ctx.lineWidth = Math.max(1.3, 1.8 * s);
+        ctx.beginPath();
+        ctx.arc(x, y, raioBrilho * 0.96, 0, PI2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.globalAlpha = alpha;
+        // Desenha sempre em 5 pétalas + miolo (sprite de alta resolução ou vetor puro no super zoom)
+        desenharFlor5Petalas(ctx, x, y, rots[i], s, estiloAzul.idx, usarVetorPuro || count <= 400);
+      }
+    }
+
+    // Renderização principal em Canvas 2D com profundidade em 3 planos (fundo -> galhos sutis -> frente -> apical especial)
     function desenharCanvasFlores(agora = performance.now()) {
       if (!ctxFlores) return;
       sincronizarTamanhoCanvas();
@@ -1827,6 +1953,9 @@
       // Plano 3: flores externas/frontais sobrepondo os galhos finos
       desenharCamadaDeFlores(ctx, 1, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY);
 
+      // Plano 4: flor especial azul no caule apical sempre na camada mais externa/frontal
+      desenharFloresEspeciaisNoCanvas(ctx, fadeGlobal, agora, minX, maxX, minY, maxY, usarVetorPuro);
+
       ctx.globalAlpha = 1;
 
       // Garante destaque da flor recém-adicionada durante o efeito de pulso/brilho
@@ -1887,6 +2016,19 @@
         const dy = sy - florEmFoco.y;
         if (dx * dx + dy * dy <= raioMaxSq) {
           return florEmFoco.flor;
+        }
+      }
+
+      // Prioriza a flor especial azul no caule apical (sempre na camada mais frontal)
+      const { especiaisIdx } = cenaFlores;
+      if (especiaisIdx && especiaisIdx.length > 0) {
+        for (let k = 0; k < especiaisIdx.length; k++) {
+          const i = especiaisIdx[k];
+          const dx = sx - xs[i];
+          const dy = sy - ys[i];
+          if (dx * dx + dy * dy <= raioMaxSq) {
+            return flores[i];
+          }
         }
       }
 
@@ -2107,7 +2249,7 @@
         y: item.y,
         rot: item.rot,
         escala: item.escala,
-        cor: florInfo.cor,
+        cor: resolverCorFlor(item.flor),
         flor: item.flor
       };
       btnArvoreInteira.classList.add('visivel');
@@ -2183,12 +2325,20 @@
       const modal = document.getElementById('modal-petala');
       const elTexto = document.getElementById('petala-texto');
       const elTitulo = document.getElementById('petala-titulo');
-      const c = CORES[flor.cor] || CORES.amarelo;
+      const corKey = resolverCorFlor(flor);
+      const c = CORES[corKey] || CORES.amarelo;
 
       elTitulo.textContent = titulo;
-      elTexto.style.background = c.main;
+      if (corKey === 'azul') {
+        elTexto.style.background = 'linear-gradient(135deg, #1d63dc 0%, #2f80ed 62%, #56ccf2 100%)';
+        elTexto.style.textShadow = '0 1px 2px rgba(7, 25, 56, 0.48)';
+        elTexto.style.boxShadow = '0 12px 30px rgba(47, 128, 237, 0.45), 0 0 0 2px rgba(86, 204, 242, 0.72)';
+      } else {
+        elTexto.style.background = c.main;
+        elTexto.style.textShadow = 'none';
+        elTexto.style.boxShadow = `0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 2px ${c.stroke}55`;
+      }
       elTexto.style.color = c.text;
-      elTexto.style.boxShadow = `0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 2px ${c.stroke}55`;
       elTexto.innerHTML = '<span id="petala-conteudo"></span><span class="petala-cursor" aria-hidden="true"></span>';
       modal.classList.add('open');
 
