@@ -119,6 +119,14 @@
       filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.5));
     }
 
+    svg#ipe-svg.copa-densa {
+      filter: none;
+    }
+
+    #camada-flores {
+      transition: opacity 0.35s ease;
+    }
+
     .galho-path {
       transition:
         stroke-dashoffset 1.05s cubic-bezier(0.22, 1, 0.36, 1),
@@ -141,6 +149,11 @@
     .flor-node:hover .flor-anim,
     .flor-node:focus-visible .flor-anim {
       filter: brightness(1.18) drop-shadow(0 0 5px rgba(255, 255, 255, 0.45));
+    }
+
+    svg#ipe-svg.copa-densa .flor-node:hover,
+    svg#ipe-svg.copa-densa .flor-node:focus-visible {
+      opacity: 0.85;
     }
 
     @keyframes desabrochar {
@@ -544,10 +557,39 @@
       g.peso = Math.max(20, Math.hypot(dx1, dy1) + Math.hypot(dx2, dy2));
     });
 
+    const LIMITE_MODO_LEVE = 300;
+    const LIMITE_SEGURANCA_SIMULACAO = 5000;
+
+    // Silhueta única de 5 pétalas para o modo leve (>300 flores): reduz 9 nós SVG para 3
+    const PATH_FLOR_LEVE = (() => {
+      const rv = 4.2;
+      const rc = 19.2;
+      const partes = [];
+      for (let i = 0; i < 5; i++) {
+        const a0 = ((i * 72 - 36) * Math.PI) / 180;
+        const a1 = ((i * 72 + 36) * Math.PI) / 180;
+        const c1 = ((i * 72 - 22) * Math.PI) / 180;
+        const c2 = ((i * 72 + 22) * Math.PI) / 180;
+        const x0 = +(Math.sin(a0) * rv).toFixed(2);
+        const y0 = +(-Math.cos(a0) * rv).toFixed(2);
+        const cx1 = +(Math.sin(c1) * rc).toFixed(2);
+        const cy1 = +(-Math.cos(c1) * rc).toFixed(2);
+        const cx2 = +(Math.sin(c2) * rc).toFixed(2);
+        const cy2 = +(-Math.cos(c2) * rc).toFixed(2);
+        const x1 = +(Math.sin(a1) * rv).toFixed(2);
+        const y1 = +(-Math.cos(a1) * rv).toFixed(2);
+        if (i === 0) partes.push(`M${x0} ${y0}`);
+        partes.push(`C${cx1} ${cy1} ${cx2} ${cy2} ${x1} ${y1}`);
+      }
+      partes.push('Z');
+      return partes.join(' ');
+    })();
+
     let corEscolhida = 'amarelo';
     let timerEscrita = null;
     let floresAtuais = [];
     let estagioAtual = 0;
+    let modoLeveAtual = false;
     let viewBoxAtual = [...ESTAGIOS[1].viewBox];
     let animViewBoxId = null;
 
@@ -558,13 +600,14 @@
     const avisoSimulacao = document.getElementById('aviso-simulacao');
     const galhoEls = new Map();
     const florEls = new Map();
+    const floresPorId = new Map();
 
     // Modo simulação via ?simular=N (somente em memória, sem acessar /api/flores)
     const paramsUrl = new URLSearchParams(window.location.search);
     const paramSimular = paramsUrl.get('simular');
     const modoSimulacao = paramSimular !== null && /^\d+$/.test(paramSimular.trim());
     const qtdSimuladaInicial = modoSimulacao
-      ? Math.min(500, parseInt(paramSimular.trim(), 10))
+      ? Math.min(LIMITE_SEGURANCA_SIMULACAO, parseInt(paramSimular.trim(), 10))
       : 0;
     let proximoIdSimulado = qtdSimuladaInicial + 1;
 
@@ -623,13 +666,13 @@
 
     function obterViewBoxAlvo(total, estagio) {
       const base = [...estagio.viewBox];
-      // Se a copa cheia passar de 220 flores, abre um pouco mais o enquadramento com folga
+      // Abre suavemente o enquadramento conforme a copa cheia acumula centenas de flores
       if (estagio.nivel === 4 && total > 220) {
-        const extra = Math.min((total - 220) / 180, 1);
-        base[0] -= 18 * extra;
-        base[1] -= 12 * extra;
-        base[2] += 36 * extra;
-        base[3] += 16 * extra;
+        const extra = Math.min((total - 220) / 580, 1);
+        base[0] -= 38 * extra;
+        base[1] -= 28 * extra;
+        base[2] += 76 * extra;
+        base[3] += 36 * extra;
       }
       return base;
     }
@@ -767,15 +810,59 @@
       return { x, y };
     }
 
-    function distanciaMinima(cand, colocadas) {
-      let minSq = Infinity;
-      for (let i = 0; i < colocadas.length; i++) {
-        const dx = cand.x - colocadas[i].x;
-        const dy = cand.y - colocadas[i].y;
-        const dSq = dx * dx + dy * dy;
-        if (dSq < minSq) minSq = dSq;
+    // Grade espacial O(1) para evitar colisões com fluidez mesmo com 800+ flores
+    const TAM_CELULA = 32;
+
+    function chaveCelula(gx, gy) {
+      return (gx + 1024) * 2048 + (gy + 1024);
+    }
+
+    function inserirNaGrade(grade, pt) {
+      const gx = Math.floor(pt.x / TAM_CELULA);
+      const gy = Math.floor(pt.y / TAM_CELULA);
+      const k = chaveCelula(gx, gy);
+      let lista = grade.get(k);
+      if (!lista) {
+        lista = [];
+        grade.set(k, lista);
       }
-      return Math.sqrt(minSq);
+      lista.push(pt);
+    }
+
+    function temColisaoNaGrade(cand, grade, minDistSq) {
+      const gx = Math.floor(cand.x / TAM_CELULA);
+      const gy = Math.floor(cand.y / TAM_CELULA);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const lista = grade.get(chaveCelula(gx + ox, gy + oy));
+          if (!lista) continue;
+          for (let i = 0; i < lista.length; i++) {
+            const dx = cand.x - lista[i].x;
+            const dy = cand.y - lista[i].y;
+            if (dx * dx + dy * dy < minDistSq) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function distanciaMinimaSqNaGrade(cand, grade) {
+      const gx = Math.floor(cand.x / TAM_CELULA);
+      const gy = Math.floor(cand.y / TAM_CELULA);
+      let minSq = Infinity;
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const lista = grade.get(chaveCelula(gx + ox, gy + oy));
+          if (!lista) continue;
+          for (let i = 0; i < lista.length; i++) {
+            const dx = cand.x - lista[i].x;
+            const dy = cand.y - lista[i].y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minSq) minSq = dSq;
+          }
+        }
+      }
+      return minSq;
     }
 
     // Calcula posições determinísticas (semente = flor.id) sobre os galhos ativos sem sobreposição
@@ -792,16 +879,18 @@
       const minDistPorCamada = { 1: 29, 2: 26, 3: 24, 4: 22 };
       const spreadPorCamada  = { 1: 20, 2: 23, 3: 26, 4: 30 };
 
-      // Escala suave para manter boa leitura no celular quando a copa fica muito cheia
+      // Escala suave para manter boa leitura no celular mesmo em copas com centenas de flores
       const total = ordenadas.length;
       const escalaGlobal = total <= 15 ? 1.04
         : total <= 50 ? 0.96
         : total <= 120 ? 0.90
         : total <= 200 ? 0.84
-        : total <= 280 ? 0.78
-        : 0.73;
+        : total <= 300 ? 0.76
+        : total <= 500 ? 0.68
+        : total <= 800 ? 0.60
+        : 0.54;
 
-      const colocadas = [];
+      const grade = new Map();
       const mapa = new Map();
 
       ordenadas.forEach((flor, idx) => {
@@ -815,16 +904,24 @@
         const escala = +(escalaGlobal * variacaoEscala).toFixed(3);
 
         let minDist = minDistPorCamada[camada];
-        if (camada === 4 && idx > 210) minDist = 19.5;
-        if (camada === 4 && idx > 280) minDist = 17.5;
+        let spread = spreadPorCamada[camada];
+        if (camada === 4) {
+          if (idx > 800) { minDist = 10.5; spread = 46; }
+          else if (idx > 500) { minDist = 12.5; spread = 41; }
+          else if (idx > 300) { minDist = 15; spread = 35; }
+          else if (idx > 210) { minDist = 19.5; spread = 32; }
+        }
 
-        const spread = spreadPorCamada[camada];
+        const tentativas1 = idx > 300 ? 28 : 64;
+        const tentativas2 = idx > 300 ? 24 : 56;
+        const tentativas3 = idx > 300 ? 20 : 64;
+        const minDistSq = minDist * minDist;
         let escolhido = null;
 
         // 1ª tentativa: galhos da camada correspondente respeitando minDist
-        for (let k = 0; k < 64; k++) {
+        for (let k = 0; k < tentativas1; k++) {
           const cand = amostrarCandidato(poolPrincipal, rng, spread);
-          if (distanciaMinima(cand, colocadas) >= minDist) {
+          if (!temColisaoNaGrade(cand, grade, minDistSq)) {
             escolhido = cand;
             break;
           }
@@ -832,10 +929,10 @@
 
         // 2ª tentativa: qualquer galho ativo com folga levemente adaptada
         if (!escolhido) {
-          const distRelax = minDist * 0.86;
-          for (let k = 0; k < 56; k++) {
+          const distRelaxSq = (minDist * 0.85) * (minDist * 0.85);
+          for (let k = 0; k < tentativas2; k++) {
             const cand = amostrarCandidato(galhosAtivos, rng, spread + 6);
-            if (distanciaMinima(cand, colocadas) >= distRelax) {
+            if (!temColisaoNaGrade(cand, grade, distRelaxSq)) {
               escolhido = cand;
               break;
             }
@@ -844,12 +941,12 @@
 
         // 3ª tentativa (Mitchell's Best-Candidate): escolhe o ponto mais livre da copa
         if (!escolhido) {
-          let melhorDist = -1;
-          for (let k = 0; k < 64; k++) {
-            const cand = amostrarCandidato(galhosAtivos, rng, spread + 10);
-            const d = distanciaMinima(cand, colocadas);
-            if (d > melhorDist) {
-              melhorDist = d;
+          let melhorDistSq = -1;
+          for (let k = 0; k < tentativas3; k++) {
+            const cand = amostrarCandidato(galhosAtivos, rng, spread + 12);
+            const dSq = distanciaMinimaSqNaGrade(cand, grade);
+            if (dSq > melhorDistSq) {
+              melhorDistSq = dSq;
               escolhido = cand;
             }
           }
@@ -862,7 +959,7 @@
           escala
         };
 
-        colocadas.push(pos);
+        inserirNaGrade(grade, pos);
         mapa.set(flor.id, pos);
       });
 
@@ -886,13 +983,43 @@
       return pai || mae || '';
     }
 
-    function criarElementoFlor(flor, layout, atrasoMs) {
+    function criarElementoFlor(flor, layout, atrasoMs, modoLeve, animarEntrada) {
       const gPos = document.createElementNS(SVG_NS, 'g');
       gPos.setAttribute('class', 'flor-node');
+      gPos.setAttribute('data-flor-id', String(flor.id));
       gPos.setAttribute('role', 'button');
       gPos.setAttribute('tabindex', '0');
       gPos.setAttribute('aria-label', `Abrir flor de ${formatarTexto(flor.pai, flor.mae)}`);
       gPos.setAttribute('transform', `translate(${layout.x}, ${layout.y}) scale(${layout.escala})`);
+
+      const estiloCor = CORES[flor.cor] || CORES.amarelo;
+
+      // Modo leve (>300 flores): 1 único path de 5 pétalas + miolo, sem animações em massa
+      if (modoLeve) {
+        let alvo = gPos;
+        if (animarEntrada) {
+          const gAnim = document.createElementNS(SVG_NS, 'g');
+          gAnim.setAttribute('class', 'flor-anim');
+          gAnim.style.animationDelay = `${atrasoMs}ms`;
+          gPos.appendChild(gAnim);
+          alvo = gAnim;
+        }
+
+        const forma = document.createElementNS(SVG_NS, 'path');
+        forma.setAttribute('d', PATH_FLOR_LEVE);
+        forma.setAttribute('fill', estiloCor.main);
+        forma.setAttribute('stroke', estiloCor.stroke);
+        forma.setAttribute('stroke-width', '0.9');
+        forma.setAttribute('transform', `rotate(${layout.rotacao.toFixed(1)})`);
+        alvo.appendChild(forma);
+
+        const miolo = document.createElementNS(SVG_NS, 'circle');
+        miolo.setAttribute('r', '3.3');
+        miolo.setAttribute('fill', estiloCor.center);
+        alvo.appendChild(miolo);
+
+        return gPos;
+      }
 
       const gAnim = document.createElementNS(SVG_NS, 'g');
       gAnim.setAttribute('class', 'flor-anim');
@@ -903,8 +1030,6 @@
       hit.setAttribute('r', '17');
       hit.setAttribute('fill', 'transparent');
       gAnim.appendChild(hit);
-
-      const estiloCor = CORES[flor.cor] || CORES.amarelo;
 
       for (let i = 0; i < 5; i++) {
         const p = document.createElementNS(SVG_NS, 'ellipse');
@@ -928,18 +1053,27 @@
       gAnim.appendChild(miolo);
 
       gPos.appendChild(gAnim);
-
-      const abrir = () => abrirPetala(flor, 'Flor desta árvore');
-      gPos.addEventListener('click', abrir);
-      gPos.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          abrir();
-        }
-      });
-
       return gPos;
     }
+
+    // Delegação única de clique/teclado para manter leveza com centenas/milhares de flores
+    function abrirFlorPorElemento(target) {
+      const node = target && target.closest ? target.closest('.flor-node') : null;
+      if (!node) return;
+      const flor = floresPorId.get(node.getAttribute('data-flor-id'));
+      if (flor) abrirPetala(flor, 'Flor desta árvore');
+    }
+
+    camadaFlores.addEventListener('click', (e) => abrirFlorPorElemento(e.target));
+    camadaFlores.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const node = e.target && e.target.closest ? e.target.closest('.flor-node') : null;
+        if (node) {
+          e.preventDefault();
+          abrirFlorPorElemento(node);
+        }
+      }
+    });
 
     function atualizarContador(total, estagio) {
       const textoFlores = total === 1 ? '1 flor neste ipê' : `${total} flores neste ipê`;
@@ -950,13 +1084,25 @@
       floresAtuais = [...flores].sort((a, b) => Number(a.id) - Number(b.id));
       const total = floresAtuais.length;
       const estagio = obterEstagio(total);
+      const usarModoLeve = total > LIMITE_MODO_LEVE;
 
+      floresPorId.clear();
+      floresAtuais.forEach(f => floresPorId.set(String(f.id), f));
+
+      svgIpe.classList.toggle('copa-densa', usarModoLeve);
       atualizarContador(total, estagio);
       atualizarAvisoSimulacao(total);
       atualizarGalhos(estagio.nivel);
       animarViewBox(obterViewBoxAlvo(total, estagio), false);
 
       const layoutMapa = calcularLayoutFlores(floresAtuais, estagio.nivel);
+
+      // Se alternou entre modo detalhado e modo leve (>300), reconstrói em lote único
+      if (usarModoLeve !== modoLeveAtual) {
+        camadaFlores.innerHTML = '';
+        florEls.clear();
+        modoLeveAtual = usarModoLeve;
+      }
 
       // Remove nós que eventualmente não estejam mais na lista
       const idsAtuais = new Set(floresAtuais.map(f => f.id));
@@ -967,6 +1113,14 @@
         }
       }
 
+      const animarEmLoteLeve = usarModoLeve && cargaInicial && florEls.size === 0;
+      if (animarEmLoteLeve) {
+        camadaFlores.style.opacity = '0';
+      }
+
+      const frag = document.createDocumentFragment();
+      let inseriuNovas = false;
+
       floresAtuais.forEach((flor, idx) => {
         const layout = layoutMapa.get(flor.id);
         const existente = florEls.get(flor.id);
@@ -974,14 +1128,27 @@
         if (existente) {
           existente.setAttribute('transform', `translate(${layout.x}, ${layout.y}) scale(${layout.escala})`);
         } else {
-          const atraso = flor.id === novaFlorId
+          const ehNova = flor.id === novaFlorId;
+          const animarEntrada = !usarModoLeve || ehNova;
+          const atraso = ehNova
             ? 80
-            : (cargaInicial ? Math.min(260 + idx * 14, 1200) : 40);
-          const el = criarElementoFlor(flor, layout, atraso);
-          camadaFlores.appendChild(el);
+            : (cargaInicial ? Math.min(260 + idx * 10, 900) : 40);
+          const el = criarElementoFlor(flor, layout, atraso, usarModoLeve, animarEntrada);
+          frag.appendChild(el);
           florEls.set(flor.id, el);
+          inseriuNovas = true;
         }
       });
+
+      if (inseriuNovas) {
+        camadaFlores.appendChild(frag);
+      }
+
+      if (animarEmLoteLeve) {
+        requestAnimationFrame(() => {
+          camadaFlores.style.opacity = '1';
+        });
+      }
     }
 
     function abrirPetala(flor, titulo) {

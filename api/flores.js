@@ -9,7 +9,6 @@ export default async function handler(req, res) {
         SELECT id, pai, mae, cor, pos_x, pos_y, criado_em
         FROM flores
         ORDER BY id ASC
-        LIMIT 500
       `;
       return res.status(200).json(flores);
     }
