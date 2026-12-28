@@ -399,16 +399,12 @@
     <div class="tree-stage">
       <!-- Estrutura do Ipê em SVG (tronco, raízes, galhos progressivos e frase fixa em amarelo) -->
       <svg id="ipe-svg" viewBox="0 85 460 465" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
-        <!-- Galhos progressivos (crescem em estágios de trás para frente) -->
-        <g id="camada-galhos" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round"></g>
-
-        <!-- Tronco, sombra e raízes fixos do Ipê (escala proporcional em árvores gigantes) -->
-        <g id="grupo-tronco">
+        <!-- Raízes e sombra no chão (abertura progressiva em escala logarítmica) -->
+        <g id="grupo-raizes">
           <!-- Sombra no chão -->
           <ellipse cx="230" cy="520" rx="145" ry="18" fill="rgba(0,0,0,0.4)" />
 
-          <g id="tronco-raizes" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Raízes -->
+          <g id="raizes-caminhos" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
             <path d="M210 475 Q175 495 125 516" stroke-width="18" />
             <path d="M216 480 Q190 508 158 528" stroke-width="13" />
             <path d="M250 475 Q285 495 335 516" stroke-width="18" />
@@ -417,8 +413,15 @@
             <path d="M232 482 Q238 510 248 528" stroke-width="11" />
             <path d="M160 503 Q138 518 112 524" stroke-width="7" />
             <path d="M300 503 Q322 518 348 524" stroke-width="7" />
+          </g>
+        </g>
 
-            <!-- Corpo do tronco -->
+        <!-- Galhos progressivos (crescem em estágios e se estendem em escala logarítmica) -->
+        <g id="camada-galhos" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round"></g>
+
+        <!-- Tronco fixo do Ipê (engrossa progressivamente em escala logarítmica) -->
+        <g id="grupo-tronco">
+          <g id="tronco-corpo" fill="none" stroke="#5c3d2e" stroke-linecap="round" stroke-linejoin="round">
             <path d="M208 485 Q214 380 212 276 Q211 258 206 248" stroke-width="28" />
             <path d="M252 485 Q246 380 248 276 Q249 258 254 248" stroke-width="28" />
             <path d="M208 488 L208 256 Q230 242 252 256 L252 488 Z" fill="#5c3d2e" stroke="none" />
@@ -652,14 +655,26 @@
       rots: new Float32Array(0),
       scales: new Float32Array(0),
       corIdx: new Uint8Array(0),
+      camadaProf: new Uint8Array(0),
       atrasos: new Float32Array(0),
       mapaPorId: new Map(),
-      escalaGlobal: 1
+      escalaGlobal: 1,
+      nivelAtivo: 1
+    };
+
+    let escalaMadeiraAtual = {
+      troncoSx: 1,
+      troncoSy: 1,
+      raizesSx: 1,
+      raizesSy: 1,
+      galhosSx: 1,
+      galhosSy: 1
     };
 
     const svgIpe = document.getElementById('ipe-svg');
     const canvasFlores = document.getElementById('camada-flores-canvas');
     const ctxFlores = canvasFlores.getContext('2d', { alpha: true });
+    const grupoRaizes = document.getElementById('grupo-raizes');
     const grupoTronco = document.getElementById('grupo-tronco');
     const faixaFraseEscala = document.getElementById('faixa-frase-escala');
     const camadaGalhos = document.getElementById('camada-galhos');
@@ -861,62 +876,90 @@
       camadasDinamicasGeradas = alvo;
     }
 
-    function obterEnvelopeCopa(nivelAtivo) {
-      let maxDx = nivelAtivo === 1 ? 116 : nivelAtivo === 2 ? 178 : nivelAtivo === 3 ? 252 : 322;
-      let minY = nivelAtivo === 1 ? 124 : nivelAtivo === 2 ? 60 : nivelAtivo === 3 ? -12 : -72;
+    // Crescimento logarítmico contínuo da madeira (tronco, raízes e extensão dos galhos)
+    function calcularEscalaMadeira(total) {
+      const m = Math.log10(Math.max(1, total) + 1);
+      return {
+        troncoSx: +Math.min(1.88, 0.74 + m * 0.19).toFixed(3),
+        troncoSy: +Math.min(1.10, 1 + Math.max(0, m - 1.5) * 0.022).toFixed(3),
+        raizesSx: +Math.min(2.15, 0.72 + m * 0.24).toFixed(3),
+        raizesSy: +Math.min(1.22, 0.86 + m * 0.06).toFixed(3),
+        galhosSx: +Math.min(1.42, 0.88 + m * 0.085).toFixed(3),
+        galhosSy: +Math.min(1.32, 0.90 + m * 0.065).toFixed(3)
+      };
+    }
+
+    function aplicarEscalaPontoGalho(x, y, esc = escalaMadeiraAtual) {
+      return {
+        x: 230 + (x - 230) * esc.galhosSx,
+        y: 252 + (y - 252) * esc.galhosSy
+      };
+    }
+
+    function obterEnvelopeCopa(nivelAtivo, esc = escalaMadeiraAtual) {
+      let maxDx = (nivelAtivo === 1 ? 116 : nivelAtivo === 2 ? 178 : nivelAtivo === 3 ? 252 : 322) * esc.galhosSx;
+      let minY = 252 + ((nivelAtivo === 1 ? 124 : nivelAtivo === 2 ? 60 : nivelAtivo === 3 ? -12 : -72) - 252) * esc.galhosSy;
 
       for (let i = 0; i < GALHOS.length; i++) {
         const g = GALHOS[i];
         if (g.estagio > nivelAtivo) continue;
-        const d0 = Math.abs(g.p0[0] - 230);
-        const d1 = Math.abs(g.p1[0] - 230);
+        const a = aplicarEscalaPontoGalho(g.p0[0], g.p0[1], esc);
+        const c = aplicarEscalaPontoGalho(g.c[0], g.c[1], esc);
+        const b = aplicarEscalaPontoGalho(g.p1[0], g.p1[1], esc);
+        const d0 = Math.abs(a.x - 230);
+        const d1 = Math.abs(b.x - 230);
         if (d0 > maxDx) maxDx = d0;
         if (d1 > maxDx) maxDx = d1;
-        if (g.p1[1] < minY) minY = g.p1[1];
-        if (g.c[1] < minY) minY = g.c[1];
+        if (b.y < minY) minY = b.y;
+        if (c.y < minY) minY = c.y;
       }
 
-      const folgaLateral = nivelAtivo >= 4 ? 36 : 24;
-      const folgaTopo = nivelAtivo >= 4 ? 30 : 20;
+      const folgaLateral = (nivelAtivo >= 4 ? 36 : 24) * esc.galhosSx;
+      const folgaTopo = (nivelAtivo >= 4 ? 30 : 20) * esc.galhosSy;
       const cyBase = 200;
       const rx = maxDx + folgaLateral;
       const ryTop = Math.max(96, cyBase - minY + folgaTopo);
       return { rx, ryTop, cyBase, minY };
     }
 
-    function obterViewBoxAlvo(total, estagio, n = obterContadorN(total)) {
-      const base = [...estagio.viewBox];
+    function obterViewBoxAlvo(total, estagio, n = obterContadorN(total), esc = escalaMadeiraAtual) {
+      const nivelMaximo = n >= 1 ? 4 + Math.min(n, MAX_CAMADAS_DINAMICAS) : estagio.nivel;
+      const bottomY = Math.ceil(556 + Math.max(0, esc.raizesSy - 1) * 44);
 
-      if (n >= 1) {
-        const nivelMaximo = 4 + Math.min(n, MAX_CAMADAS_DINAMICAS);
-        const env = obterEnvelopeCopa(nivelMaximo);
-        const metadeW = Math.ceil(env.rx * 1.10 + 38);
-        const topY = Math.floor(env.cyBase - env.ryTop * 1.10 - 38);
-        const bottomY = 562;
+      if (n >= 1 || estagio.nivel >= 3) {
+        const env = obterEnvelopeCopa(nivelMaximo, esc);
+        const metadeW = Math.max(230, Math.ceil(env.rx * 1.09 + 42));
+        const topY = Math.floor(env.cyBase - env.ryTop * 1.09 - 40);
         return [230 - metadeW, topY, metadeW * 2, bottomY - topY];
       }
 
-      if (estagio.nivel === 4 && total > 400) {
-        const extra = Math.min((total - 400) / 1400, 1);
-        base[0] -= 32 * extra;
-        base[1] -= 22 * extra;
-        base[2] += 64 * extra;
-        base[3] += 26 * extra;
-      }
-      return base;
+      const base = [...estagio.viewBox];
+      const extraW = Math.max(0, (esc.galhosSx - 1) * base[2] * 0.65);
+      const extraTop = Math.max(0, (esc.galhosSy - 1) * 140);
+      return [
+        base[0] - extraW * 0.5,
+        base[1] - extraTop,
+        base[2] + extraW,
+        bottomY - (base[1] - extraTop)
+      ];
     }
 
-    // Mantém tronco proporcional e faixa "CÊ É FI DE QUEM?" sempre legível na árvore gigante
-    function atualizarProporcaoTroncoEFaixa(vbW) {
-      const excesso = Math.max(0, (vbW - 760) / 560);
-      const troncoSx = +(1 + Math.min(0.48, excesso * 0.44)).toFixed(3);
-      const troncoSy = +(1 + Math.min(0.08, excesso * 0.08)).toFixed(3);
+    // Aplica o crescimento logarítmico no tronco, raízes, galhos e preserva legibilidade da faixa amarela
+    function atualizarProporcaoMadeiraEFaixa(vbW, esc) {
+      grupoRaizes.setAttribute(
+        'transform',
+        `translate(230, 488) scale(${esc.raizesSx}, ${esc.raizesSy}) translate(-230, -488)`
+      );
       grupoTronco.setAttribute(
         'transform',
-        `translate(230, 520) scale(${troncoSx}, ${troncoSy}) translate(-230, -520)`
+        `translate(230, 488) scale(${esc.troncoSx}, ${esc.troncoSy}) translate(-230, -488)`
+      );
+      camadaGalhos.setAttribute(
+        'transform',
+        `translate(230, 252) scale(${esc.galhosSx}, ${esc.galhosSy}) translate(-230, -252)`
       );
 
-      const escalaFaixa = +Math.max(1, Math.min(2.05, (vbW * 0.56) / 384)).toFixed(3);
+      const escalaFaixa = +Math.max(1, Math.min(2.25, (vbW * 0.56) / 384)).toFixed(3);
       faixaFraseEscala.setAttribute('transform', `scale(${escalaFaixa})`);
     }
 
@@ -1116,12 +1159,36 @@
       animViewBoxId = requestAnimationFrame(passo);
     }
 
-    // Geometria das curvas dos galhos e distribuição orgânica em guarda-chuva
-    function pontoNoGalho(g, t) {
+    // Geometria das curvas dos galhos (com escala logarítmica) e distribuição orgânica com respiros
+    function pontoNoGalho(g, t, esc = escalaMadeiraAtual) {
       const mt = 1 - t;
-      const x = mt * mt * g.p0[0] + 2 * mt * t * g.c[0] + t * t * g.p1[0];
-      const y = mt * mt * g.p0[1] + 2 * mt * t * g.c[1] + t * t * g.p1[1];
-      return { x, y };
+      const bx = mt * mt * g.p0[0] + 2 * mt * t * g.c[0] + t * t * g.p1[0];
+      const by = mt * mt * g.p0[1] + 2 * mt * t * g.c[1] + t * t * g.p1[1];
+      return aplicarEscalaPontoGalho(bx, by, esc);
+    }
+
+    // Respiros naturais (janelas sutis de céu e madeira entre os cachos na base e interior da copa)
+    const RESPIROS_BASE = [
+      { cx: 184, cy: 184, rx: 28, ry: 20 },
+      { cx: 276, cy: 184, rx: 28, ry: 20 },
+      { cx: 230, cy: 158, rx: 24, ry: 18 },
+      { cx: 120, cy: 148, rx: 28, ry: 21 },
+      { cx: 340, cy: 148, rx: 28, ry: 21 },
+      { cx: 174, cy: 76,  rx: 26, ry: 20 },
+      { cx: 286, cy: 76,  rx: 26, ry: 20 }
+    ];
+
+    function estaEmRespiro(x, y, esc) {
+      for (let i = 0; i < RESPIROS_BASE.length; i++) {
+        const b = RESPIROS_BASE[i];
+        const p = aplicarEscalaPontoGalho(b.cx, b.cy, esc);
+        const rx = b.rx * esc.galhosSx;
+        const ry = b.ry * esc.galhosSy;
+        const dx = (x - p.x) / rx;
+        const dy = (y - p.y) / ry;
+        if (dx * dx + dy * dy < 1) return true;
+      }
+      return false;
     }
 
     function criarPoolPonderado(galhos) {
@@ -1161,29 +1228,39 @@
       return y;
     }
 
-    function amostrarCandidatoOrganico(pool, rng, raioCacho, env, faixaRadial, chanceDomo) {
-      if (rng() < chanceDomo) {
-        const theta = -0.05 * Math.PI + rng() * (1.10 * Math.PI);
-        const ondulacao = 1 + 0.055 * Math.sin(theta * 5 + 0.4) + 0.032 * Math.cos(theta * 9);
-        const u = rng();
-        const rMinSq = faixaRadial[0] * faixaRadial[0];
-        const rMaxSq = faixaRadial[1] * faixaRadial[1];
-        const rho = Math.sqrt(rMinSq + u * (rMaxSq - rMinSq));
+    function amostrarCandidatoOrganico(pool, rng, raioCacho, env, faixaRadial, chanceDomo, esc) {
+      // Tenta até 3 vezes evitar os respiros naturais para deixar madeira/céu visíveis entre os cachos
+      let x = 230, y = 120;
+      for (let tentativa = 0; tentativa < 3; tentativa++) {
+        if (rng() < chanceDomo) {
+          const theta = -0.04 * Math.PI + rng() * (1.08 * Math.PI);
+          const ondulacao = 1 + 0.06 * Math.sin(theta * 5 + 0.4) + 0.035 * Math.cos(theta * 9);
+          const u = rng();
+          const rMinSq = faixaRadial[0] * faixaRadial[0];
+          const rMaxSq = faixaRadial[1] * faixaRadial[1];
+          const rho = Math.sqrt(rMinSq + u * (rMaxSq - rMinSq));
 
-        const x = 230 + Math.cos(theta) * env.rx * rho * ondulacao;
-        const yBruto = env.cyBase - Math.sin(theta) * env.ryTop * rho * ondulacao;
-        return { x, y: ajustarBordaInferior(x, yBruto, env.rx, rng) };
+          x = 230 + Math.cos(theta) * env.rx * rho * ondulacao;
+          const yBruto = env.cyBase - Math.sin(theta) * env.ryTop * rho * ondulacao;
+          y = ajustarBordaInferior(x, yBruto, env.rx, rng);
+        } else {
+          // Cachos arredondados bem definidos nas pontas e terço final dos galhos
+          const galho = escolherGalhoPonderado(pool, rng);
+          const t = 0.52 + Math.pow(rng(), 0.68) * 0.48;
+          const pt = pontoNoGalho(galho, t, esc);
+          const ang = rng() * PI2;
+          const dist = Math.pow(rng(), 0.58) * raioCacho;
+
+          x = pt.x + Math.cos(ang) * dist * 1.15;
+          const yBruto = pt.y + Math.sin(ang) * dist * 0.85;
+          y = ajustarBordaInferior(x, yBruto, env.rx, rng);
+        }
+
+        if (!estaEmRespiro(x, y, esc) || rng() < 0.12) {
+          break;
+        }
       }
-
-      const galho = escolherGalhoPonderado(pool, rng);
-      const t = 0.45 + Math.pow(rng(), 0.72) * 0.55;
-      const pt = pontoNoGalho(galho, t);
-      const ang = rng() * PI2;
-      const dist = Math.pow(rng(), 0.62) * raioCacho;
-
-      const x = pt.x + Math.cos(ang) * dist * 1.18;
-      const yBruto = pt.y + Math.sin(ang) * dist * 0.86;
-      return { x, y: ajustarBordaInferior(x, yBruto, env.rx, rng) };
+      return { x, y };
     }
 
     // Grade espacial O(1) usada para evitar sobreposição nas camadas iniciais/intermediárias
@@ -1239,8 +1316,8 @@
       return minSq;
     }
 
-    // Calcula layout determinístico em TypedArrays compactos (rápido mesmo em 50.000+ / 1.500.000 flores)
-    function construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial) {
+    // Calcula layout determinístico em TypedArrays compactos com profundidade (fundo x frente)
+    function construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial, esc) {
       const count = listaRender.length;
       const galhosPorEstagio = new Map();
       const galhosAtivos = [];
@@ -1266,7 +1343,7 @@
       }
 
       for (let nv = 1; nv <= nivelAtivo; nv++) {
-        envelopesPorNivel.set(nv, obterEnvelopeCopa(nv));
+        envelopesPorNivel.set(nv, obterEnvelopeCopa(nv, esc));
       }
       const envAtivo = envelopesPorNivel.get(nivelAtivo);
 
@@ -1277,14 +1354,15 @@
         : totalReal <= 1000 ? 0.64
         : totalReal <= 2000 ? 0.56
         : totalReal <= 5000 ? 0.48
-        : totalReal <= 15000 ? 0.40
-        : 0.36;
+        : totalReal <= 15000 ? 0.41
+        : 0.37;
 
       const xs = new Float32Array(count);
       const ys = new Float32Array(count);
       const rots = new Float32Array(count);
       const scales = new Float32Array(count);
       const corIdx = new Uint8Array(count);
+      const camadaProf = new Uint8Array(count); // 0 = atrás dos galhos finos | 1 = flores externas à frente
       const atrasos = new Float32Array(count);
       const mapaPorId = new Map();
       const usarGrade = count <= 2500;
@@ -1307,22 +1385,24 @@
         const escala = escalaGlobal * (0.88 + rng() * 0.24);
         const estilo = CORES[flor.cor] || CORES.amarelo;
 
-        let raioCacho = camada === 1 ? 26
-          : camada === 2 ? 32
-          : camada === 3 ? 38
-          : camada === 4 ? 44
-          : Math.min(54, 44 + (camada - 4) * 3);
+        // Cachos levemente mais definidos (menos bloco fechado) acompanhando o crescimento dos galhos
+        let raioCacho = (camada === 1 ? 24
+          : camada === 2 ? 29
+          : camada === 3 ? 34
+          : camada === 4 ? 39
+          : Math.min(48, 39 + (camada - 4) * 2.4)) * esc.galhosSx;
 
-        const chanceDomo = camada === 1 ? 0.18
-          : camada === 2 ? 0.36
-          : camada === 3 ? 0.44
-          : 0.54;
+        // Menor preenchimento uniforme de domo -> preserva espaços naturais entre cachos e galhos visíveis
+        const chanceDomo = camada === 1 ? 0.12
+          : camada === 2 ? 0.18
+          : camada === 3 ? 0.22
+          : 0.26;
 
-        const faixaRadial = camada === 1 ? [0.15, 0.92]
-          : camada === 2 ? [0.28, 0.95]
-          : camada === 3 ? [0.38, 0.97]
-          : camada === 4 ? [0.20, 0.98]
-          : [0.35, 0.99];
+        const faixaRadial = camada === 1 ? [0.22, 0.92]
+          : camada === 2 ? [0.38, 0.95]
+          : camada === 3 ? [0.46, 0.97]
+          : camada === 4 ? [0.42, 0.98]
+          : [0.54, 0.99];
 
         let escolhido = null;
 
@@ -1342,7 +1422,7 @@
           const minDistSq = minDist * minDist;
 
           for (let k = 0; k < tentativas1; k++) {
-            const cand = amostrarCandidatoOrganico(poolPrincipal, rng, raioCacho, envCamada, faixaRadial, chanceDomo);
+            const cand = amostrarCandidatoOrganico(poolPrincipal, rng, raioCacho, envCamada, faixaRadial, chanceDomo, esc);
             if (!temColisaoNaGrade(cand, grade, minDistSq)) {
               escolhido = cand;
               break;
@@ -1351,7 +1431,7 @@
           if (!escolhido) {
             const distRelaxSq = (minDist * 0.84) * (minDist * 0.84);
             for (let k = 0; k < tentativas2; k++) {
-              const cand = amostrarCandidatoOrganico(poolAtivos, rng, raioCacho + 6, envAtivo, [0.16, 0.98], 0.58);
+              const cand = amostrarCandidatoOrganico(poolAtivos, rng, raioCacho + 5, envAtivo, [0.30, 0.98], 0.28, esc);
               if (!temColisaoNaGrade(cand, grade, distRelaxSq)) {
                 escolhido = cand;
                 break;
@@ -1361,7 +1441,7 @@
           if (!escolhido) {
             let melhorDistSq = -1;
             for (let k = 0; k < tentativas3; k++) {
-              const cand = amostrarCandidatoOrganico(poolAtivos, rng, raioCacho + 8, envAtivo, [0.14, 0.98], 0.65);
+              const cand = amostrarCandidatoOrganico(poolAtivos, rng, raioCacho + 7, envAtivo, [0.25, 0.98], 0.30, esc);
               const dSq = distanciaMinimaSqNaGrade(cand, grade);
               if (dSq > melhorDistSq) {
                 melhorDistSq = dSq;
@@ -1371,23 +1451,29 @@
           }
           inserirNaGrade(grade, escolhido.x, escolhido.y);
         } else {
-          // Modo nuvem massiva (>2.500 flores): O(1) puro por flor formando copa cheia orgânica
-          const usarDomoCheio = rng() < 0.62;
+          // Modo nuvem massiva (>2.500): cachos definidos nos galhos com espaços orgânicos entre eles
+          const usarTodos = rng() < 0.42;
           escolhido = amostrarCandidatoOrganico(
-            usarDomoCheio ? poolAtivos : poolPrincipal,
+            usarTodos ? poolAtivos : poolPrincipal,
             rng,
-            raioCacho + 6,
-            usarDomoCheio ? envAtivo : envCamada,
-            usarDomoCheio ? [0.06, 0.99] : faixaRadial,
-            usarDomoCheio ? 0.72 : 0.48
+            raioCacho + 4,
+            usarTodos ? envAtivo : envCamada,
+            usarTodos ? [0.36, 0.99] : faixaRadial,
+            usarTodos ? 0.24 : 0.18,
+            esc
           );
         }
+
+        // Flores mais externas/altas têm maior chance de ficar à frente dos galhos sutis (profundidade 3D)
+        const distCentroNorm = Math.hypot((escolhido.x - 230) / envAtivo.rx, (envAtivo.cyBase - escolhido.y) / envAtivo.ryTop);
+        const ehExterna = (distCentroNorm > 0.62 && rng() < 0.70) || rng() < 0.35;
 
         xs[idx] = escolhido.x;
         ys[idx] = escolhido.y;
         rots[idx] = rotRad;
         scales[idx] = escala;
         corIdx[idx] = estilo.idx;
+        camadaProf[idx] = ehExterna ? 1 : 0;
 
         const ehNova = flor.id === novaFlorId;
         atrasos[idx] = ehNova
@@ -1413,9 +1499,11 @@
         rots,
         scales,
         corIdx,
+        camadaProf,
         atrasos,
         mapaPorId,
-        escalaGlobal
+        escalaGlobal,
+        nivelAtivo
       };
     }
 
@@ -1531,7 +1619,129 @@
       return true;
     }
 
-    // Renderização principal em Canvas 2D com LOD adaptativo e culling por viewBox
+    // Desenha camada sutil de galhos secundários e finos entre as flores de fundo e as mais externas (profundidade 3D)
+    function desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, esc, fadeGlobal) {
+      if (nivelAtivo < 1) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 1) Galhos primários e secundários na base da copa (visíveis entre os cachos)
+      ctx.strokeStyle = '#533527';
+      ctx.globalAlpha = fadeGlobal * 0.48;
+      for (let i = 0; i < GALHOS.length; i++) {
+        const g = GALHOS[i];
+        if (g.estagio > Math.min(2, nivelAtivo)) continue;
+        const p0 = aplicarEscalaPontoGalho(g.p0[0], g.p0[1], esc);
+        const c = aplicarEscalaPontoGalho(g.c[0], g.c[1], esc);
+        const p1 = aplicarEscalaPontoGalho(g.p1[0], g.p1[1], esc);
+        ctx.lineWidth = Math.max(2.2, g.width * 0.62 * esc.galhosSx);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
+        ctx.stroke();
+      }
+
+      // 2) Galhos finos sutis tecendo o meio da copa (atrás das flores mais externas)
+      if (nivelAtivo >= 3) {
+        ctx.strokeStyle = '#634131';
+        ctx.globalAlpha = fadeGlobal * 0.32;
+        for (let i = 0; i < GALHOS.length; i++) {
+          const g = GALHOS[i];
+          if (g.estagio < 3 || g.estagio > nivelAtivo) continue;
+          // Desenha ~60% dos galhos finos mais estruturais para não poluir
+          if (g.estagio > 4 && i % 2 !== 0) continue;
+          const p0 = aplicarEscalaPontoGalho(g.p0[0], g.p0[1], esc);
+          const c = aplicarEscalaPontoGalho(g.c[0], g.c[1], esc);
+          const p1 = aplicarEscalaPontoGalho(g.p1[0], g.p1[1], esc);
+          // Termina um pouco antes da ponta (t=0.82) para a ponta ficar imersa no cacho externo
+          const mx = 0.0324 * p0.x + 0.2952 * c.x + 0.6724 * p1.x;
+          const my = 0.0324 * p0.y + 0.2952 * c.y + 0.6724 * p1.y;
+          const cxSub = 0.18 * p0.x + 0.82 * c.x;
+          const cySub = 0.18 * p0.y + 0.82 * c.y;
+          ctx.lineWidth = Math.max(1.4, g.width * 0.48 * esc.galhosSx);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.quadraticCurveTo(cxSub, cySub, mx, my);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function desenharCamadaDeFlores(ctx, camadaAlvo, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY) {
+      const { count, xs, ys, rots, scales, corIdx, camadaProf, atrasos } = cenaFlores;
+      const fatorAlphaCamada = camadaAlvo === 0 ? 0.88 : 0.98;
+
+      if (usarDetalhado) {
+        const dtEntrada = animEntradaEstado ? (agora - animEntradaEstado.inicio) : 9999;
+        for (let i = 0; i < count; i++) {
+          if (camadaProf[i] !== camadaAlvo) continue;
+          const x = xs[i];
+          const y = ys[i];
+          if (x < minX || x > maxX || y < minY || y > maxY) continue;
+
+          let s = scales[i];
+          let alpha = fadeGlobal * fatorAlphaCamada;
+
+          if (animEntradaEstado && animEntradaEstado.tipo === 'individual') {
+            const p = (dtEntrada - atrasos[i]) / 420;
+            if (p <= 0) continue;
+            if (p < 1) {
+              const ease = 1 - Math.pow(1 - p, 3);
+              s *= 0.2 + 0.8 * ease;
+              alpha *= Math.min(1, p * 1.6);
+            }
+          } else if (animEntradaEstado && animEntradaEstado.tipo === 'nova' && i === animEntradaEstado.alvoIdx) {
+            const p = Math.min(1, dtEntrada / 460);
+            const ease = 1 - Math.pow(1 - p, 3);
+            s *= 0.2 + 0.8 * ease;
+          }
+
+          ctx.globalAlpha = alpha;
+          desenharFlor5Petalas(ctx, x, y, rots[i], s, corIdx[i], usarVetorPuro);
+        }
+      } else {
+        // Visão geral (1x até 2.5x): círculos suaves agrupados por cor via ctx.arc (4 fills por camada)
+        ctx.globalAlpha = fadeGlobal * fatorAlphaCamada;
+
+        for (let c = 0; c < 4; c++) {
+          ctx.fillStyle = CORES_ORDEM[c].main;
+          ctx.beginPath();
+          for (let i = 0; i < count; i++) {
+            if (camadaProf[i] !== camadaAlvo || corIdx[i] !== c) continue;
+            const x = xs[i];
+            const y = ys[i];
+            if (x < minX || x > maxX || y < minY || y > maxY) continue;
+            const r = 13.6 * scales[i];
+            ctx.moveTo(x + r, y);
+            ctx.arc(x, y, r, 0, PI2);
+          }
+          ctx.fill();
+        }
+
+        if (pxRaioMedio >= 2.8) {
+          const passoMiolo = count > 12000 ? 2 : 1;
+          for (let c = 0; c < 4; c++) {
+            ctx.fillStyle = CORES_ORDEM[c].center;
+            ctx.beginPath();
+            for (let i = 0; i < count; i += passoMiolo) {
+              if (camadaProf[i] !== camadaAlvo || corIdx[i] !== c) continue;
+              const x = xs[i];
+              const y = ys[i];
+              if (x < minX || x > maxX || y < minY || y > maxY) continue;
+              const rc = 3.0 * scales[i];
+              ctx.moveTo(x + rc, y);
+              ctx.arc(x, y, rc, 0, PI2);
+            }
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    // Renderização principal em Canvas 2D com profundidade em 3 planos (fundo -> galhos sutis -> frente)
     function desenharCanvasFlores(agora = performance.now()) {
       if (!ctxFlores) return;
       sincronizarTamanhoCanvas();
@@ -1540,7 +1750,7 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvasFlores.width, canvasFlores.height);
 
-      const { count, xs, ys, rots, scales, corIdx, atrasos, escalaGlobal } = cenaFlores;
+      const { count, escalaGlobal, nivelAtivo } = cenaFlores;
       if (count === 0) return;
 
       const proj = obterProjecaoViewBox();
@@ -1581,11 +1791,6 @@
         }
       }
 
-      if (fadeGlobal < 1) ctx.globalAlpha = fadeGlobal;
-
-      // Nível de detalhe dinâmico (LOD):
-      // - Visão geral (zoom <= 2.5x e > 400 flores): pontos circulares suaves em lote (arc) — sem quadrados!
-      // - Zoom aproximado (> 2.5x) ou copas até 400 flores: viewport culling + 5 pétalas + miolo!
       const zoomAtual = obterNivelZoom();
       const pxRaioMedio = 14.5 * escalaGlobal * scale;
       const usarDetalhado = count <= 400 || zoomAtual > ZOOM_LOD_DETALHE;
@@ -1593,71 +1798,14 @@
 
       ctx.imageSmoothingEnabled = true;
 
-      if (usarDetalhado) {
-        const dtEntrada = animEntradaEstado ? (agora - animEntradaEstado.inicio) : 9999;
-        for (let i = 0; i < count; i++) {
-          const x = xs[i];
-          const y = ys[i];
-          if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      // Plano 1: flores de fundo/interior da copa
+      desenharCamadaDeFlores(ctx, 0, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY);
 
-          let s = scales[i];
-          let alpha = fadeGlobal;
+      // Plano 2: camada sutil de galhos secundários e finos sobre a base da copa (profundidade real)
+      desenharGalhosProfundidadeCanvas(ctx, nivelAtivo, escalaMadeiraAtual, fadeGlobal);
 
-          if (animEntradaEstado && animEntradaEstado.tipo === 'individual') {
-            const p = (dtEntrada - atrasos[i]) / 420;
-            if (p <= 0) continue;
-            if (p < 1) {
-              const ease = 1 - Math.pow(1 - p, 3);
-              s *= 0.2 + 0.8 * ease;
-              alpha *= Math.min(1, p * 1.6);
-            }
-          } else if (animEntradaEstado && animEntradaEstado.tipo === 'nova' && i === animEntradaEstado.alvoIdx) {
-            const p = Math.min(1, dtEntrada / 460);
-            const ease = 1 - Math.pow(1 - p, 3);
-            s *= 0.2 + 0.8 * ease;
-          }
-
-          ctx.globalAlpha = alpha;
-          desenharFlor5Petalas(ctx, x, y, rots[i], s, corIdx[i], usarVetorPuro);
-        }
-      } else {
-        // Visão geral (1x até 2.5x): círculos suaves agrupados por cor via ctx.arc (4 fills no total)
-        ctx.globalAlpha = fadeGlobal * 0.94;
-
-        for (let c = 0; c < 4; c++) {
-          ctx.fillStyle = CORES_ORDEM[c].main;
-          ctx.beginPath();
-          for (let i = 0; i < count; i++) {
-            if (corIdx[i] !== c) continue;
-            const x = xs[i];
-            const y = ys[i];
-            if (x < minX || x > maxX || y < minY || y > maxY) continue;
-            const r = 13.8 * scales[i];
-            ctx.moveTo(x + r, y);
-            ctx.arc(x, y, r, 0, PI2);
-          }
-          ctx.fill();
-        }
-
-        // Pontos suaves de miolo quando visíveis na escala atual
-        if (pxRaioMedio >= 2.8) {
-          const passoMiolo = count > 12000 ? 2 : 1;
-          for (let c = 0; c < 4; c++) {
-            ctx.fillStyle = CORES_ORDEM[c].center;
-            ctx.beginPath();
-            for (let i = 0; i < count; i += passoMiolo) {
-              if (corIdx[i] !== c) continue;
-              const x = xs[i];
-              const y = ys[i];
-              if (x < minX || x > maxX || y < minY || y > maxY) continue;
-              const rc = 3.1 * scales[i];
-              ctx.moveTo(x + rc, y);
-              ctx.arc(x, y, rc, 0, PI2);
-            }
-            ctx.fill();
-          }
-        }
-      }
+      // Plano 3: flores externas/frontais sobrepondo os galhos finos
+      desenharCamadaDeFlores(ctx, 1, usarDetalhado, usarVetorPuro, pxRaioMedio, fadeGlobal, agora, minX, maxX, minY, maxY);
 
       ctx.globalAlpha = 1;
 
@@ -1909,12 +2057,11 @@
       return pai || mae || '';
     }
 
-    function atualizarContador(total, estagio, n) {
+    function atualizarContador(total, estagio) {
       const textoFlores = total === 1
         ? '1 flor neste ipê'
         : `${formatarNumero(total)} flores neste ipê`;
-      const textoEstagio = n >= 0 ? `${estagio.nome} · n=${formatarNumero(n)}` : estagio.nome;
-      contador.innerHTML = `${textoFlores} <span class="badge-estagio">· ${textoEstagio}</span>`;
+      contador.innerHTML = `${textoFlores} <span class="badge-estagio">· ${estagio.nome}</span>`;
     }
 
     function limparDestaqueFlor() {
@@ -1975,15 +2122,16 @@
       }
 
       svgIpe.classList.toggle('copa-densa', totalReal > 300);
-      atualizarContador(totalReal, estagio, n);
+      atualizarContador(totalReal, estagio);
       atualizarAvisoSimulacao(totalReal);
       atualizarGalhos(nivelAtivo);
 
-      const viewBoxCompleto = obterViewBoxAlvo(totalReal, estagio, n);
+      escalaMadeiraAtual = calcularEscalaMadeira(totalReal);
+      const viewBoxCompleto = obterViewBoxAlvo(totalReal, estagio, n, escalaMadeiraAtual);
       viewBoxBase = [...viewBoxCompleto];
-      atualizarProporcaoTroncoEFaixa(viewBoxCompleto[2]);
+      atualizarProporcaoMadeiraEFaixa(viewBoxCompleto[2], escalaMadeiraAtual);
 
-      cenaFlores = construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial);
+      cenaFlores = construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial, escalaMadeiraAtual);
 
       const agora = performance.now();
       if (cargaInicial && cenaFlores.count > 0) {
