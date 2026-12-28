@@ -52,6 +52,25 @@
       font-weight: 700;
     }
 
+    .sim-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: #ffe680;
+      background: rgba(255, 208, 0, 0.1);
+      border: 1px dashed rgba(255, 208, 0, 0.45);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin: 0 auto 8px;
+      width: fit-content;
+    }
+
+    .sim-banner.ativo {
+      display: inline-flex;
+    }
+
     /* Seletor circular de cores dos ipês */
     .color-picker {
       display: flex;
@@ -328,6 +347,7 @@
 <body>
 
   <header>
+    <div class="sim-banner" id="aviso-simulacao" role="status" aria-live="polite"></div>
     <div class="badge" id="contador">Carregando flores...</div>
     <div class="color-picker" aria-label="Escolha a cor da sua flor">
       <button type="button" class="color-dot active" data-cor="amarelo" title="Ipê Amarelo" aria-label="Ipê Amarelo"></button>
@@ -535,8 +555,64 @@
     const camadaGalhos = document.getElementById('camada-galhos');
     const camadaFlores = document.getElementById('camada-flores');
     const contador = document.getElementById('contador');
+    const avisoSimulacao = document.getElementById('aviso-simulacao');
     const galhoEls = new Map();
     const florEls = new Map();
+
+    // Modo simulação via ?simular=N (somente em memória, sem acessar /api/flores)
+    const paramsUrl = new URLSearchParams(window.location.search);
+    const paramSimular = paramsUrl.get('simular');
+    const modoSimulacao = paramSimular !== null && /^\d+$/.test(paramSimular.trim());
+    const qtdSimuladaInicial = modoSimulacao
+      ? Math.min(500, parseInt(paramSimular.trim(), 10))
+      : 0;
+    let proximoIdSimulado = qtdSimuladaInicial + 1;
+
+    const NOMES_PAIS = [
+      'João', 'Zé', 'Antônio', 'Carlos', 'Geraldo', 'Sebastião', 'Pedro',
+      'Marcos', 'Paulo', 'Raimundo', 'Francisco', 'Roberto', 'Fernando',
+      'Cláudio', 'Vicente', 'Joaquim', 'Sérgio', 'Eduardo', 'Rodrigo', 'Marcelo'
+    ];
+    const NOMES_MAES = [
+      'Maria', 'Aparecida', 'Tereza', 'Ana', 'Lúcia', 'Conceição', 'Helena',
+      'Rosa', 'Rita', 'Cláudia', 'Sônia', 'Márcia', 'Fátima', 'Sandra',
+      'Beatriz', 'Juliana', 'Patrícia', 'Eliane', 'Cristina', 'Regina'
+    ];
+    const LISTA_CORES = ['amarelo', 'rosa', 'roxo', 'branco'];
+
+    function atualizarAvisoSimulacao(total) {
+      if (!modoSimulacao) return;
+      const sufixo = total === 1 ? '1 flor fictícia' : `${total} flores fictícias`;
+      avisoSimulacao.textContent = `Modo simulação — ${sufixo}`;
+      avisoSimulacao.classList.add('ativo');
+    }
+
+    function gerarFloresSimuladas(qtd) {
+      const lista = [];
+      for (let i = 1; i <= qtd; i++) {
+        const cor = LISTA_CORES[Math.floor(Math.random() * LISTA_CORES.length)];
+        const nomePai = NOMES_PAIS[Math.floor(Math.random() * NOMES_PAIS.length)];
+        const nomeMae = NOMES_MAES[Math.floor(Math.random() * NOMES_MAES.length)];
+        const tipo = Math.random();
+
+        let pai = nomePai;
+        let mae = nomeMae;
+        if (tipo < 0.12) {
+          mae = null;
+        } else if (tipo < 0.25) {
+          pai = null;
+        }
+
+        lista.push({
+          id: i,
+          pai,
+          mae,
+          cor,
+          criado_em: new Date().toISOString()
+        });
+      }
+      return lista;
+    }
 
     function obterEstagio(total) {
       if (total <= 15) return ESTAGIOS[1];
@@ -876,6 +952,7 @@
       const estagio = obterEstagio(total);
 
       atualizarContador(total, estagio);
+      atualizarAvisoSimulacao(total);
       atualizarGalhos(estagio.nivel);
       animarViewBox(obterViewBoxAlvo(total, estagio), false);
 
@@ -937,6 +1014,16 @@
     }
 
     async function carregarFlores() {
+      if (modoSimulacao) {
+        const simuladas = gerarFloresSimuladas(qtdSimuladaInicial);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            renderizarArvore(simuladas, { cargaInicial: true });
+          });
+        });
+        return;
+      }
+
       try {
         const res = await fetch('/api/flores');
         if (!res.ok) throw new Error('Falha ao carregar');
@@ -997,6 +1084,21 @@
 
       if (!pai && !mae) {
         msgErro.textContent = 'Coloque pelo menos o nome do pai ou da mãe.';
+        return;
+      }
+
+      if (modoSimulacao) {
+        const novaFlor = {
+          id: proximoIdSimulado++,
+          pai: pai || null,
+          mae: mae || null,
+          cor: corEscolhida,
+          criado_em: new Date().toISOString()
+        };
+        renderizarArvore([...floresAtuais, novaFlor], { novaFlorId: novaFlor.id });
+        document.getElementById('form-flor').reset();
+        modalForm.classList.remove('open');
+        abrirPetala(novaFlor, 'Nova flor no ipê!');
         return;
       }
 
