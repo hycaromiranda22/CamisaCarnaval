@@ -137,7 +137,9 @@
       width: 100%;
       height: 100%;
       display: block;
-      touch-action: manipulation;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -603,6 +605,11 @@
     const LIMITE_AMOSTRAGEM_VISAO_GERAL = 50000;
     const ALVO_AMOSTRA_MASSIVA = 26000;
     const MAX_CAMADAS_DINAMICAS = 8;
+    const MIN_ZOOM = 1;
+    const MAX_ZOOM = 14;
+    const ZOOM_LOD_DETALHE = 2.5;
+    const SPRITE_SIZE = 96;
+    const SPRITE_RAIO_SVG = 22;
 
     const NOMES_PAIS = [
       'João', 'Zé', 'Antônio', 'Carlos', 'Geraldo', 'Sebastião', 'Pedro',
@@ -623,6 +630,7 @@
     let floresUsuarioSimuladas = [];
     let estagioAtual = 0;
     let camadasDinamicasGeradas = 0;
+    let viewBoxBase = [...ESTAGIOS[1].viewBox];
     let viewBoxAtual = [...ESTAGIOS[1].viewBox];
     let animViewBoxId = null;
     let loopCanvasId = null;
@@ -631,6 +639,8 @@
     let emModoFoco = false;
     let destaqueAtivo = null;
     let animEntradaEstado = null;
+    let suprimirProximoClique = false;
+    let spritesFlores = null;
 
     // Buffers compactos (TypedArrays) para renderização e clique ultra-rápidos no Canvas
     let cenaFlores = {
@@ -944,12 +954,12 @@
       estagioAtual = nivelAlvo;
     }
 
-    // Sincronização exata do Canvas com a caixa do SVG e o viewBox (xMidYMid meet)
+    // Sincronização exata do Canvas com a caixa do SVG usando devicePixelRatio nativo (sem borrão/serrilhado)
     function sincronizarTamanhoCanvas() {
       const rect = svgIpe.getBoundingClientRect ? svgIpe.getBoundingClientRect() : { width: 460, height: 465 };
       const w = Math.max(1, Math.round(rect.width || 460));
       const h = Math.max(1, Math.round(rect.height || 465));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
 
       canvasCssW = w;
       canvasCssH = h;
@@ -963,12 +973,101 @@
       }
     }
 
-    function obterProjecaoViewBox() {
-      const [vbX, vbY, vbW, vbH] = viewBoxAtual;
+    function obterProjecaoViewBox(vb = viewBoxAtual) {
+      const [vbX, vbY, vbW, vbH] = vb;
       const scale = Math.min(canvasCssW / vbW, canvasCssH / vbH);
       const offsetX = (canvasCssW - vbW * scale) * 0.5;
       const offsetY = (canvasCssH - vbH * scale) * 0.5;
       return { vbX, vbY, vbW, vbH, scale, offsetX, offsetY };
+    }
+
+    function obterNivelZoom() {
+      if (!viewBoxAtual[2] || !viewBoxBase[2]) return 1;
+      return viewBoxBase[2] / viewBoxAtual[2];
+    }
+
+    function atualizarBotaoResetZoom() {
+      const aproximado = emModoFoco || obterNivelZoom() > 1.04;
+      btnArvoreInteira.classList.toggle('visivel', aproximado);
+    }
+
+    function limitarViewBox(vb) {
+      const [bx, by, bw, bh] = viewBoxBase;
+      const proporcao = bh / bw;
+      const minW = bw / MAX_ZOOM;
+      const vw = Math.max(minW, Math.min(bw, vb[2]));
+      const vh = vw * proporcao;
+
+      if (vw >= bw * 0.995) {
+        return [bx, by, bw, bh];
+      }
+
+      const margemX = bw * 0.14;
+      const margemY = bh * 0.14;
+      const minVx = bx - margemX;
+      const maxVx = bx + bw + margemX - vw;
+      const minVy = by - margemY;
+      const maxVy = by + bh + margemY - vh;
+
+      const vx = Math.max(minVx, Math.min(maxVx, vb[0]));
+      const vy = Math.max(minVy, Math.min(maxVy, vb[1]));
+      return [vx, vy, vw, vh];
+    }
+
+    function aplicarViewBoxCamera(vb) {
+      if (animViewBoxId) {
+        cancelAnimationFrame(animViewBoxId);
+        animViewBoxId = null;
+      }
+      const ajustado = limitarViewBox(vb);
+      viewBoxAtual = ajustado;
+      svgIpe.setAttribute('viewBox', viewBoxAtual.map(v => v.toFixed(1)).join(' '));
+
+      if (obterNivelZoom() <= 1.02) {
+        emModoFoco = false;
+        florEmFoco = null;
+        limparDestaqueFlor();
+      }
+      atualizarBotaoResetZoom();
+      agendarProximoFrameCanvas();
+    }
+
+    function telaParaSvg(clientX, clientY, vb = viewBoxAtual) {
+      sincronizarTamanhoCanvas();
+      const rect = canvasFlores.getBoundingClientRect ? canvasFlores.getBoundingClientRect() : { left: 0, top: 0 };
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const { vbX, vbY, scale, offsetX, offsetY } = obterProjecaoViewBox(vb);
+      return {
+        px,
+        py,
+        sx: vbX + (px - offsetX) / scale,
+        sy: vbY + (py - offsetY) / scale,
+        scale
+      };
+    }
+
+    function aplicarZoomNoPonto(novoZoom, clientX, clientY, vbReferencia = viewBoxAtual, ancoraSvg = null) {
+      const [bx, by, bw, bh] = viewBoxBase;
+      const zoomClamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, novoZoom));
+      if (zoomClamped <= 1.02) {
+        aplicarViewBoxCamera(viewBoxBase);
+        return;
+      }
+
+      const pt = telaParaSvg(clientX, clientY, vbReferencia);
+      const sx = ancoraSvg ? ancoraSvg.sx : pt.sx;
+      const sy = ancoraSvg ? ancoraSvg.sy : pt.sy;
+
+      const novoW = bw / zoomClamped;
+      const novoH = bh / zoomClamped;
+      const novoScale = Math.min(canvasCssW / novoW, canvasCssH / novoH);
+      const novoOffsetX = (canvasCssW - novoW * novoScale) * 0.5;
+      const novoOffsetY = (canvasCssH - novoH * novoScale) * 0.5;
+
+      const novoVx = sx - (pt.px - novoOffsetX) / novoScale;
+      const novoVy = sy - (pt.py - novoOffsetY) / novoScale;
+      aplicarViewBoxCamera([novoVx, novoVy, novoW, novoH]);
     }
 
     function animarViewBox(alvo, imediato = false) {
@@ -980,6 +1079,7 @@
       if (imediato) {
         viewBoxAtual = [...alvo];
         svgIpe.setAttribute('viewBox', viewBoxAtual.map(v => v.toFixed(1)).join(' '));
+        atualizarBotaoResetZoom();
         desenharCanvasFlores(performance.now());
         return;
       }
@@ -987,6 +1087,7 @@
       const inicio = [...viewBoxAtual];
       const mesmaCaixa = inicio.every((v, i) => Math.abs(v - alvo[i]) < 0.2);
       if (mesmaCaixa) {
+        atualizarBotaoResetZoom();
         desenharCanvasFlores(performance.now());
         return;
       }
@@ -1008,6 +1109,7 @@
           animViewBoxId = requestAnimationFrame(passo);
         } else {
           animViewBoxId = null;
+          atualizarBotaoResetZoom();
         }
       }
 
@@ -1317,7 +1419,28 @@
       };
     }
 
-    // Desenha 1 flor detalhada de 5 pétalas no Canvas (usada em <=400, no zoom e na flor nova)
+    // Pré-renderiza 4 sprites em alta resolução (5 pétalas + miolo) para acelerar zoom (>2.5x)
+    function inicializarSpritesFlores() {
+      if (typeof document.createElement !== 'function') return;
+      const lista = [];
+      for (let i = 0; i < CORES_ORDEM.length; i++) {
+        const off = document.createElement('canvas');
+        if (!off || typeof off.getContext !== 'function') return;
+        off.width = SPRITE_SIZE;
+        off.height = SPRITE_SIZE;
+        const c = off.getContext('2d');
+        if (!c) return;
+
+        const fator = SPRITE_SIZE / (SPRITE_RAIO_SVG * 2);
+        c.translate(SPRITE_SIZE * 0.5, SPRITE_SIZE * 0.5);
+        c.scale(fator, fator);
+        desenharFlorDetalhada(c, 0, 0, 0, 1, CORES_ORDEM[i]);
+        lista.push(off);
+      }
+      spritesFlores = lista;
+    }
+
+    // Desenha 1 flor detalhada de 5 pétalas + miolo (vetor puro)
     function desenharFlorDetalhada(ctx, x, y, rot, escala, estilo) {
       ctx.save();
       ctx.translate(x, y);
@@ -1343,6 +1466,21 @@
       ctx.fill();
 
       ctx.restore();
+    }
+
+    // Desenha 5 pétalas + miolo usando sprite em alta resolução ou vetor puro no super zoom
+    function desenharFlor5Petalas(ctx, x, y, rot, escala, corIndex, usarVetorPuro) {
+      if (!usarVetorPuro && spritesFlores && spritesFlores[corIndex] && typeof ctx.drawImage === 'function') {
+        const half = SPRITE_RAIO_SVG * escala;
+        const size = half * 2;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.drawImage(spritesFlores[corIndex], -half, -half, size, size);
+        ctx.restore();
+        return;
+      }
+      desenharFlorDetalhada(ctx, x, y, rot, escala, CORES_ORDEM[corIndex]);
     }
 
     function desenharDestaqueNoCanvas(ctx, agora) {
@@ -1445,10 +1583,15 @@
 
       if (fadeGlobal < 1) ctx.globalAlpha = fadeGlobal;
 
-      // Nível de detalhe adaptativo (LOD) baseado em quantidade e tamanho em pixels na tela
+      // Nível de detalhe dinâmico (LOD):
+      // - Visão geral (zoom <= 2.5x e > 400 flores): pontos circulares suaves em lote (arc) — sem quadrados!
+      // - Zoom aproximado (> 2.5x) ou copas até 400 flores: viewport culling + 5 pétalas + miolo!
+      const zoomAtual = obterNivelZoom();
       const pxRaioMedio = 14.5 * escalaGlobal * scale;
-      const usarDetalhado = count <= 400 || (emModoFoco && count <= 2500 && pxRaioMedio >= 6.8);
-      const usarFillRect = !usarDetalhado && !emModoFoco && (count > 8000 || pxRaioMedio < 3.0);
+      const usarDetalhado = count <= 400 || zoomAtual > ZOOM_LOD_DETALHE;
+      const usarVetorPuro = pxRaioMedio * canvasDpr > 36 || !spritesFlores;
+
+      ctx.imageSmoothingEnabled = true;
 
       if (usarDetalhado) {
         const dtEntrada = animEntradaEstado ? (agora - animEntradaEstado.inicio) : 9999;
@@ -1475,43 +1618,11 @@
           }
 
           ctx.globalAlpha = alpha;
-          desenharFlorDetalhada(ctx, x, y, rots[i], s, CORES_ORDEM[corIdx[i]]);
-        }
-      } else if (usarFillRect) {
-        // Ultra-rápido em lote por cor com fillRect para dezenas de milhares / 1.500.000+ flores
-        const alphaBase = fadeGlobal * 0.94;
-        ctx.globalAlpha = alphaBase;
-
-        for (let c = 0; c < 4; c++) {
-          ctx.fillStyle = CORES_ORDEM[c].main;
-          for (let i = 0; i < count; i++) {
-            if (corIdx[i] !== c) continue;
-            const x = xs[i];
-            const y = ys[i];
-            if (x < minX || x > maxX || y < minY || y > maxY) continue;
-            const r = 13.5 * scales[i];
-            const d = r * 2;
-            ctx.fillRect(x - r, y - r, d, d);
-          }
-        }
-
-        // Pontos sutis de miolo agrupados por cor para textura de florada
-        if (pxRaioMedio >= 1.8) {
-          for (let c = 0; c < 4; c++) {
-            ctx.fillStyle = CORES_ORDEM[c].center;
-            for (let i = 0; i < count; i += 2) {
-              if (corIdx[i] !== c) continue;
-              const x = xs[i];
-              const y = ys[i];
-              if (x < minX || x > maxX || y < minY || y > maxY) continue;
-              const m = Math.max(1.2, 3.0 * scales[i]);
-              ctx.fillRect(x - m * 0.5, y - m * 0.5, m, m);
-            }
-          }
+          desenharFlor5Petalas(ctx, x, y, rots[i], s, corIdx[i], usarVetorPuro);
         }
       } else {
-        // Lote otimizado por cor com arc (apenas 4 ctx.fill() para toda a copa)
-        ctx.globalAlpha = fadeGlobal * 0.95;
+        // Visão geral (1x até 2.5x): círculos suaves agrupados por cor via ctx.arc (4 fills no total)
+        ctx.globalAlpha = fadeGlobal * 0.94;
 
         for (let c = 0; c < 4; c++) {
           ctx.fillStyle = CORES_ORDEM[c].main;
@@ -1521,23 +1632,25 @@
             const x = xs[i];
             const y = ys[i];
             if (x < minX || x > maxX || y < minY || y > maxY) continue;
-            const r = 14.0 * scales[i];
+            const r = 13.8 * scales[i];
             ctx.moveTo(x + r, y);
             ctx.arc(x, y, r, 0, PI2);
           }
           ctx.fill();
         }
 
-        if (pxRaioMedio >= 3.6) {
+        // Pontos suaves de miolo quando visíveis na escala atual
+        if (pxRaioMedio >= 2.8) {
+          const passoMiolo = count > 12000 ? 2 : 1;
           for (let c = 0; c < 4; c++) {
             ctx.fillStyle = CORES_ORDEM[c].center;
             ctx.beginPath();
-            for (let i = 0; i < count; i++) {
+            for (let i = 0; i < count; i += passoMiolo) {
               if (corIdx[i] !== c) continue;
               const x = xs[i];
               const y = ys[i];
               if (x < minX || x > maxX || y < minY || y > maxY) continue;
-              const rc = 3.2 * scales[i];
+              const rc = 3.1 * scales[i];
               ctx.moveTo(x + rc, y);
               ctx.arc(x, y, rc, 0, PI2);
             }
@@ -1563,15 +1676,20 @@
       }
     }
 
+    let frameCanvasAgendado = false;
+
     function agendarProximoFrameCanvas() {
-      if (loopCanvasId) return;
+      if (frameCanvasAgendado) return;
+      frameCanvasAgendado = true;
       loopCanvasId = requestAnimationFrame((agora) => {
+        frameCanvasAgendado = false;
         loopCanvasId = null;
         desenharCanvasFlores(agora);
       });
     }
 
     function cancelarLoopCanvas() {
+      frameCanvasAgendado = false;
       if (loopCanvasId) {
         cancelAnimationFrame(loopCanvasId);
         loopCanvasId = null;
@@ -1620,22 +1738,158 @@
       return melhorIdx >= 0 ? flores[melhorIdx] : null;
     }
 
+    // === Interações de Zoom, Arraste (Pan) e Clique no Canvas (PC + Celular) ===
+    const estadoDrag = { ativo: false, moveu: false, x0: 0, y0: 0, vb0: null, scale0: 1 };
+    const estadoTouch = {
+      modo: null, // 'pan' | 'pinch'
+      moveu: false,
+      x0: 0,
+      y0: 0,
+      vb0: null,
+      scale0: 1,
+      dist0: 0,
+      zoom0: 1,
+      ancoraSvg: null
+    };
+
+    // PC: zoom com roda do mouse focado no cursor
+    canvasFlores.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const fator = Math.max(0.75, Math.min(1.32, Math.exp(-e.deltaY * 0.0018)));
+      const novoZoom = obterNivelZoom() * fator;
+      aplicarZoomNoPonto(novoZoom, e.clientX, e.clientY);
+    }, { passive: false });
+
+    // PC: arrastar para navegar pela copa quando aproximado
+    canvasFlores.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (obterNivelZoom() <= 1.02) return;
+      sincronizarTamanhoCanvas();
+      const { scale } = obterProjecaoViewBox();
+      estadoDrag.ativo = true;
+      estadoDrag.moveu = false;
+      estadoDrag.x0 = e.clientX;
+      estadoDrag.y0 = e.clientY;
+      estadoDrag.vb0 = [...viewBoxAtual];
+      estadoDrag.scale0 = scale;
+      canvasFlores.style.cursor = 'grabbing';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!estadoDrag.ativo) return;
+      const dx = e.clientX - estadoDrag.x0;
+      const dy = e.clientY - estadoDrag.y0;
+      if (Math.hypot(dx, dy) > 5) estadoDrag.moveu = true;
+      if (!estadoDrag.moveu) return;
+
+      aplicarViewBoxCamera([
+        estadoDrag.vb0[0] - dx / estadoDrag.scale0,
+        estadoDrag.vb0[1] - dy / estadoDrag.scale0,
+        estadoDrag.vb0[2],
+        estadoDrag.vb0[3]
+      ]);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!estadoDrag.ativo) return;
+      if (estadoDrag.moveu) suprimirProximoClique = true;
+      estadoDrag.ativo = false;
+      canvasFlores.style.cursor = obterNivelZoom() > 1.02 ? 'grab' : 'default';
+    });
+
+    // Celular: pinça com 2 dedos para zoom e arraste com 1 dedo para mover
+    canvasFlores.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const t1 = e.touches[0], t2 = e.touches[1];
+        const midX = (t1.clientX + t2.clientX) * 0.5;
+        const midY = (t1.clientY + t2.clientY) * 0.5;
+        const pt = telaParaSvg(midX, midY);
+
+        estadoTouch.modo = 'pinch';
+        estadoTouch.moveu = true;
+        estadoTouch.dist0 = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+        estadoTouch.zoom0 = obterNivelZoom();
+        estadoTouch.vb0 = [...viewBoxAtual];
+        estadoTouch.ancoraSvg = { sx: pt.sx, sy: pt.sy };
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        sincronizarTamanhoCanvas();
+        const { scale } = obterProjecaoViewBox();
+        estadoTouch.modo = 'pan';
+        estadoTouch.moveu = false;
+        estadoTouch.x0 = t.clientX;
+        estadoTouch.y0 = t.clientY;
+        estadoTouch.vb0 = [...viewBoxAtual];
+        estadoTouch.scale0 = scale;
+      }
+    }, { passive: false });
+
+    canvasFlores.addEventListener('touchmove', (e) => {
+      if (estadoTouch.modo === 'pinch' && e.touches.length === 2) {
+        e.preventDefault();
+        const t1 = e.touches[0], t2 = e.touches[1];
+        const dist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+        const midX = (t1.clientX + t2.clientX) * 0.5;
+        const midY = (t1.clientY + t2.clientY) * 0.5;
+        const novoZoom = estadoTouch.zoom0 * (dist / estadoTouch.dist0);
+        aplicarZoomNoPonto(novoZoom, midX, midY, estadoTouch.vb0, estadoTouch.ancoraSvg);
+      } else if (estadoTouch.modo === 'pan' && e.touches.length === 1 && obterNivelZoom() > 1.02) {
+        const t = e.touches[0];
+        const dx = t.clientX - estadoTouch.x0;
+        const dy = t.clientY - estadoTouch.y0;
+        if (Math.hypot(dx, dy) > 6) estadoTouch.moveu = true;
+        if (estadoTouch.moveu) {
+          e.preventDefault();
+          aplicarViewBoxCamera([
+            estadoTouch.vb0[0] - dx / estadoTouch.scale0,
+            estadoTouch.vb0[1] - dy / estadoTouch.scale0,
+            estadoTouch.vb0[2],
+            estadoTouch.vb0[3]
+          ]);
+        }
+      }
+    }, { passive: false });
+
+    canvasFlores.addEventListener('touchend', (e) => {
+      if (e.touches.length === 1 && estadoTouch.modo === 'pinch') {
+        // Transição suave de 2 dedos para 1 dedo sem salto na câmera
+        const t = e.touches[0];
+        sincronizarTamanhoCanvas();
+        const { scale } = obterProjecaoViewBox();
+        estadoTouch.modo = 'pan';
+        estadoTouch.moveu = true;
+        estadoTouch.x0 = t.clientX;
+        estadoTouch.y0 = t.clientY;
+        estadoTouch.vb0 = [...viewBoxAtual];
+        estadoTouch.scale0 = scale;
+      } else if (e.touches.length === 0) {
+        if (estadoTouch.moveu) suprimirProximoClique = true;
+        estadoTouch.modo = null;
+      }
+    });
+
     canvasFlores.addEventListener('click', (e) => {
+      if (suprimirProximoClique) {
+        suprimirProximoClique = false;
+        return;
+      }
       const flor = encontrarFlorMaisProxima(e.clientX, e.clientY);
       if (flor) abrirPetala(flor, 'Flor desta árvore');
     });
 
     canvasFlores.addEventListener('mousemove', (e) => {
-      if (cenaFlores.count === 0) return;
+      if (estadoDrag.ativo || cenaFlores.count === 0) return;
       const rect = canvasFlores.getBoundingClientRect ? canvasFlores.getBoundingClientRect() : { left: 0, top: 0 };
       const { vbY, scale, offsetY } = obterProjecaoViewBox();
       const sy = vbY + (e.clientY - rect.top - offsetY) / scale;
+      const aproximado = obterNivelZoom() > 1.02;
       if (sy > 250) {
-        canvasFlores.style.cursor = 'default';
+        canvasFlores.style.cursor = aproximado ? 'grab' : 'default';
         return;
       }
       const flor = encontrarFlorMaisProxima(e.clientX, e.clientY);
-      canvasFlores.style.cursor = flor ? 'pointer' : 'default';
+      canvasFlores.style.cursor = flor ? 'pointer' : (aproximado ? 'grab' : 'default');
     });
 
     // Seleciona apenas a cor da PRÓXIMA flor (não altera tema, tronco ou flores existentes)
@@ -1672,14 +1926,13 @@
       const item = cenaFlores.mapaPorId.get(florInfo.id);
       if (!item) return;
 
-      const estagio = obterEstagio(totalRealFlores);
-      const n = obterContadorN(totalRealFlores);
-      const fullVB = obterViewBoxAlvo(totalRealFlores, estagio, n);
+      const fullVB = viewBoxBase;
       const proporcao = fullVB[3] / fullVB[2];
 
-      const zoomW = Math.max(165, Math.min(250, fullVB[2] * 0.34));
+      // Aproxima acima de 3x (> 2.5x) para revelar automaticamente 5 pétalas + miolo na região focada
+      const zoomW = Math.max(fullVB[2] / MAX_ZOOM, Math.min(240, fullVB[2] / 3.2));
       const zoomH = zoomW * proporcao;
-      const alvoVB = [item.x - zoomW / 2, item.y - zoomH / 2, zoomW, zoomH];
+      const alvoVB = limitarViewBox([item.x - zoomW / 2, item.y - zoomH / 2, zoomW, zoomH]);
 
       emModoFoco = true;
       florEmFoco = {
@@ -1706,9 +1959,7 @@
       florEmFoco = null;
       btnArvoreInteira.classList.remove('visivel');
       limparDestaqueFlor();
-      const estagio = obterEstagio(totalRealFlores);
-      const n = obterContadorN(totalRealFlores);
-      animarViewBox(obterViewBoxAlvo(totalRealFlores, estagio, n), false);
+      animarViewBox(viewBoxBase, false);
     }
 
     btnArvoreInteira.addEventListener('click', voltarArvoreInteira);
@@ -1729,6 +1980,7 @@
       atualizarGalhos(nivelAtivo);
 
       const viewBoxCompleto = obterViewBoxAlvo(totalReal, estagio, n);
+      viewBoxBase = [...viewBoxCompleto];
       atualizarProporcaoTroncoEFaixa(viewBoxCompleto[2]);
 
       cenaFlores = construirCenaFlores(listaRender, totalReal, nivelAtivo, amostrado, novaFlorId, cargaInicial);
@@ -1934,6 +2186,7 @@
     }
     window.addEventListener('resize', () => desenharCanvasFlores(performance.now()));
 
+    inicializarSpritesFlores();
     inicializarGalhos();
     carregarFlores();
   </script>
